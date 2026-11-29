@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace YourBuddy
 {
     /// <summary>
-    /// A new game's buddy sleeps in a shut prop capsule beside the player's cryo pod and wakes a
+    /// A new game's buddy sleeps in a shut capsule beside the player's cryo pod and wakes a
     /// while after the player's pod opens. With no capsule to open it spawns at the Shipyard's
     /// origin. docs/game-model.md#the-cryo-room
     /// </summary>
@@ -89,16 +89,11 @@ namespace YourBuddy
         {
             if (buddy == null || string.IsNullOrEmpty(capsuleName)) return;
 
-            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
+            if (FindSavedCapsule(capsuleName, out CryoPod? pod) is { } prop && pod != null)
             {
-                foreach (PropCapsule prop in PropCapsules(pod))
-                {
-                    if (prop.Capsule.name != capsuleName) continue;
-
-                    Sleep(buddy, pod, prop);
-                    YourBuddyPlugin.Log.LogInfo($"[mgr] Buddy still asleep in cryo capsule '{capsuleName}', as in this save");
-                    return;
-                }
+                Sleep(buddy, pod, prop);
+                YourBuddyPlugin.Log.LogInfo($"[mgr] Buddy still asleep in cryo capsule '{capsuleName}', as in this save");
+                return;
             }
             YourBuddyPlugin.Log.LogWarning($"[mgr] Save has the buddy asleep in cryo capsule '{capsuleName}', which is not in this scene - it is awake");
         }
@@ -108,20 +103,15 @@ namespace YourBuddy
             string? wanted = _pendingReopen;
             _pendingReopen = null;
 
-            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
+            if (FindSavedCapsule(wanted, out CryoPod? pod) is { } prop)
             {
-                foreach (PropCapsule prop in PropCapsules(pod))
-                {
-                    if (prop.Capsule.name != wanted) continue;
-
-                    DoorMotion motion = DoorMotion.Of(pod);
-                    prop.Door.localPosition = new Vector3(0f, motion.OpenRange, -motion.SlideRange);
-                    HideDisplays(prop, instantly: true);
-                    _openedCapsule = wanted;
-                    _openedIn = gm;
-                    YourBuddyPlugin.Log.LogInfo($"[mgr] Cryo capsule '{wanted}' kept open, as in this save");
-                    return;
-                }
+                DoorMotion motion = DoorMotion.Of(pod);
+                prop.Door.localPosition = new Vector3(0f, motion.OpenRange, -motion.SlideRange);
+                HideDisplays(prop, instantly: true);
+                _openedCapsule = wanted;
+                _openedIn = gm;
+                YourBuddyPlugin.Log.LogInfo($"[mgr] Cryo capsule '{wanted}' kept open, as in this save");
+                return;
             }
             YourBuddyPlugin.Log.LogWarning($"[mgr] Save says cryo capsule '{wanted}' was opened, but it is not in this scene");
         }
@@ -139,7 +129,8 @@ namespace YourBuddy
 
                 foreach (PropCapsule prop in PropCapsules(pod))
                 {
-                    if (!IsShut(prop, shut.Value)) HideDisplays(prop, instantly: true);
+                    if (prop.Capsule.GetComponent<CryoPod>() == null && !IsShut(prop, shut.Value))
+                        HideDisplays(prop, instantly: true);
                 }
             }
         }
@@ -339,17 +330,11 @@ namespace YourBuddy
                 why = "it never woke in a cryo capsule in this game";
                 return null;
             }
-            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
+            if (FindSavedCapsule(name, out CryoPod? pod) is { } prop && pod != null)
             {
-                foreach (PropCapsule prop in PropCapsules(pod))
-                {
-                    if (prop.Capsule.name != name) continue;
-
-                    // Where SleepInCapsule put the buddy, the player's spawn point carried into the capsule.
-                    Vector3 position = prop.Capsule.TransformPoint(pod.transform.InverseTransformPoint(pod.SpawnPos));
-                    Quaternion rotation = Quaternion.Euler(0f, prop.Capsule.eulerAngles.y + 180f, 0f);
-                    return new SleeperBed(prop.Capsule, prop.Door, position, rotation, DoorMotion.Of(pod));
-                }
+                Vector3 position = prop.Capsule.TransformPoint(pod.transform.InverseTransformPoint(pod.SpawnPos));
+                Quaternion rotation = Quaternion.Euler(0f, prop.Capsule.eulerAngles.y + 180f, 0f);
+                return new SleeperBed(prop.Capsule, prop.Door, position, rotation, DoorMotion.Of(pod));
             }
             why = $"its cryo capsule '{name}' is not in this scene";
             return null;
@@ -398,13 +383,38 @@ namespace YourBuddy
             float bestSqr = float.MaxValue;
             foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
             {
-                float sqr = (pod.transform.position - near).sqrMagnitude;
+                float sqr = (pod.SpawnPos - near).sqrMagnitude;
                 if (sqr >= bestSqr) continue;
 
                 best = pod;
                 bestSqr = sqr;
             }
             return best;
+        }
+
+        private static PropCapsule? FindSavedCapsule(string? name, out CryoPod? reference)
+        {
+            reference = null;
+            PropCapsule? found = null;
+            float bestDistance = float.PositiveInfinity;
+            var player = NpcPlayer.Pilot;
+            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
+            {
+                foreach (PropCapsule prop in PropCapsules(pod))
+                {
+                    if (prop.Capsule.name != name) continue;
+
+                    // Once the player leaves the rack, their opened pod still drives the sleeper's wake.
+                    float distance = player != null ? (pod.SpawnPos - player.transform.position).sqrMagnitude : 0f;
+                    if (reference != null && (reference.Empty != pod.Empty ? reference.Empty : distance >= bestDistance))
+                        continue;
+
+                    reference = pod;
+                    found = prop;
+                    bestDistance = distance;
+                }
+            }
+            return found;
         }
 
         /// <summary>
@@ -450,8 +460,7 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// Siblings of the pod built from the same mesh with a door at the same path, but no
-        /// CryoPod of their own, i.e. the room's decoration.
+        /// Siblings of the player's pod built from the same mesh with a door at the same path.
         /// </summary>
         private static List<PropCapsule> PropCapsules(CryoPod pod)
         {
@@ -466,7 +475,8 @@ namespace YourBuddy
             Mesh? body = pod.TryGetComponent(out MeshFilter podMesh) ? podMesh.sharedMesh : null;
             foreach (Transform sibling in parent)
             {
-                if (sibling == pod.transform || sibling.GetComponent<CryoPod>() != null) continue;
+                // Build 6 gives the shut background capsules CryoPod components and occupied displays.
+                if (sibling == pod.transform) continue;
                 if (body != null && (!sibling.TryGetComponent(out MeshFilter mesh) || mesh.sharedMesh != body)) continue;
 
                 Transform door = sibling.Find(doorPath);
