@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Every order the player can give a buddy. The console (BuddyConsole.cs) and the dialog both
     /// call these, so they cannot drift apart. Each returns the line to show the player; the caller

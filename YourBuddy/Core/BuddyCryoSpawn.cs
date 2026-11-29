@@ -77,7 +77,7 @@ namespace YourBuddy
         {
             if (_pendingReopen != null) Reopen(gm);
             if (!_displaysSwept) SweepOpenCapsuleDisplays();
-            if (_armed) TrySpawn(gm);
+            if (_armed) TrySpawn();
             if (_sleeping) TickSleep(gm);
         }
 
@@ -89,7 +89,7 @@ namespace YourBuddy
         {
             if (buddy == null || string.IsNullOrEmpty(capsuleName)) return;
 
-            foreach (CryoPod pod in Object.FindObjectsOfType<CryoPod>(true))
+            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
             {
                 foreach (PropCapsule prop in PropCapsules(pod))
                 {
@@ -108,7 +108,7 @@ namespace YourBuddy
             string? wanted = _pendingReopen;
             _pendingReopen = null;
 
-            foreach (CryoPod pod in Object.FindObjectsOfType<CryoPod>(true))
+            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
             {
                 foreach (PropCapsule prop in PropCapsules(pod))
                 {
@@ -132,7 +132,7 @@ namespace YourBuddy
         private static void SweepOpenCapsuleDisplays()
         {
             _displaysSwept = true;
-            foreach (CryoPod pod in Object.FindObjectsOfType<CryoPod>(true))
+            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
             {
                 Vector3? shut = ShutDoorOffset(pod);
                 if (shut == null) continue;
@@ -144,8 +144,11 @@ namespace YourBuddy
             }
         }
 
-        private static void TrySpawn(GameManager gm)
+        private static void TrySpawn()
         {
+            var player = NpcPlayer.Pilot;
+            if (player == null) return;
+
             if (BuddyManager.All.Count > 0)
             {
                 _armed = false;
@@ -155,7 +158,7 @@ namespace YourBuddy
             if (_armedAt < 0f) _armedAt = Time.time;
             bool waitedOut = Time.time - _armedAt >= LoadWaitSeconds;
 
-            CryoPod? pod = NearestPod(gm.PlayerShip.Pilot.transform.position);
+            CryoPod? pod = NearestPod(player.transform.position);
             string? reason = "no cryo pod in this scene";
             PropCapsule? capsule = pod != null ? ClosedCapsuleBeside(pod, out reason) : null;
             if (capsule is { } prop)
@@ -174,7 +177,7 @@ namespace YourBuddy
                 reason = $"capsule '{prop.Capsule.name}' was still not loaded after {LoadWaitSeconds:0} s";
             }
 
-            ShipyardStation station = Object.FindObjectOfType<ShipyardStation>();
+            ShipyardStation station = Object.FindAnyObjectByType<ShipyardStation>();
             Transform? origin = station != null ? NpcVessels.InteriorOf(station) : null;
             if (origin == null)
             {
@@ -336,7 +339,7 @@ namespace YourBuddy
                 why = "it never woke in a cryo capsule in this game";
                 return null;
             }
-            foreach (CryoPod pod in Object.FindObjectsOfType<CryoPod>(true))
+            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
             {
                 foreach (PropCapsule prop in PropCapsules(pod))
                 {
@@ -393,7 +396,7 @@ namespace YourBuddy
         {
             CryoPod? best = null;
             float bestSqr = float.MaxValue;
-            foreach (CryoPod pod in Object.FindObjectsOfType<CryoPod>(true))
+            foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
             {
                 float sqr = (pod.transform.position - near).sqrMagnitude;
                 if (sqr >= bestSqr) continue;

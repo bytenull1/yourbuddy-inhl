@@ -305,17 +305,17 @@ namespace YourBuddy
             Found.Clear();
             Recent.Clear();
 
-            AssistanceBot? bot = Object.FindObjectOfType<AssistanceBot>(true);
+            AssistanceBot? bot = Object.FindAnyObjectByType<AssistanceBot>(FindObjectsInactive.Include);
             Breathless? breathless = GameManager.Instance != null ? GameManager.Instance.Breathless : null;
 
             Add(ScareSound.Voice, GameInternals.ScareSoundAccess.GetTalk(bot));
             foreach (string clip in ModSounds.Named("odd_")) Add(ScareSound.Odd, new Source(default, clip));
             foreach (string clip in ModSounds.Named("gore_")) Add(ScareSound.Gore, new Source(default, clip));
             foreach (string clip in ModSounds.Named("slime")) Add(ScareSound.Slime, new Source(default, clip));
-            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.GetRandom(Object.FindObjectOfType<RandomSound>(true)));
-            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.GetBackground(Object.FindObjectOfType<BackgroundSound>(true)));
+            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.GetRandom(Object.FindAnyObjectByType<RandomSound>(FindObjectsInactive.Include)));
+            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.GetBackground(Object.FindAnyObjectByType<BackgroundSound>(FindObjectsInactive.Include)));
             Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.GetScreech(breathless));
-            Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.GetScream(Object.FindObjectOfType<UnsealScream>(true)));
+            Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.GetScream(Object.FindAnyObjectByType<UnsealScream>(FindObjectsInactive.Include)));
 
             if (NpcLog.Level < 2) return;
 

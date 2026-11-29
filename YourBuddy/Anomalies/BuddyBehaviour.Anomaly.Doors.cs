@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// ShutDoors. It runs round shutting the doors, then hides in a closet. docs/anomalies.md#shutdoors
     /// </summary>

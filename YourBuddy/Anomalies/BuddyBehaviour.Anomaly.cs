@@ -2,13 +2,14 @@ using System.Collections.Generic;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Interaction;
-using NPC.Core.Navigation;
 using NPC.Core.World;
 using Space;
 using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// The anomalies one buddy acts out, strange or frightening moments that make you doubt it is
     /// the friend you woke up with. AnomalyDirector decides when; this does them. docs/anomalies.md

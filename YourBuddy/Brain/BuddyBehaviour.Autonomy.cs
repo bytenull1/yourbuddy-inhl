@@ -8,6 +8,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Orders and independent decisions. What the player told the buddy is kept apart from what
     /// it is doing, and the decider acts when no order holds. docs/behaviour.md

@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Node searches and station lookups the set pieces share to place the buddy and its doubles.
     /// </summary>
@@ -70,7 +72,7 @@ namespace YourBuddy
         /// </summary>
         private static SpaceStation? StationNamed(string owner)
         {
-            foreach (SpaceStation station in Object.FindObjectsOfType<SpaceStation>())
+            foreach (SpaceStation station in Object.FindObjectsByType<SpaceStation>())
             {
                 if (station != null && station.gameObject.name == owner) return station;
             }

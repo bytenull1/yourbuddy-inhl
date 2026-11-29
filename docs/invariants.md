@@ -192,9 +192,9 @@ A box in an unloaded room is still queued. A station whose room is off is still 
 is loaded before a run plans at it, and again whenever the run finds it off.
 
 **Why.** After a load the buddy stands at the station. A fresh search from there cannot see boxes
-left on the ship: they are on another vessel, and their room may be unloaded, so `FindObjectsOfType`
+left on the ship: they are on another vessel, and their room may be unloaded, so an active-only search
 skips them. The run then ended after one box of four. And the Shipyard's station unloads with its
-hallway as soon as the buddy leaves for the next box; `FindObjectsOfType` without `true` skipped it
+hallway as soon as the buddy leaves for the next box; an active-only search skips it
 too ("no sell station within 80m" of four boxes).
 
 **Enforced in.** `SellErrand.ConfirmSale`, `TryNextBox`, `FetchBlocker`, `StationBlocker`; `Items.InUnloadedRoom`.

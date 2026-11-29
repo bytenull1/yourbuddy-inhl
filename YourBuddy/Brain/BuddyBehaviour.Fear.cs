@@ -8,6 +8,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Fear of the Breathless. Seeing it, stress and state, holding back while Alert, and the Flee
     /// mode while Scared. docs/fear.md

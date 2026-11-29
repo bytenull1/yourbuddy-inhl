@@ -10,19 +10,19 @@ namespace YourBuddy
     internal static class SceneSweeps
     {
         /// <summary>
-        /// FindObjectsOfType(true), swept once per frame for every caller. Read only.
+        /// One sweep per frame with inactive objects included. Read only.
         /// </summary>
         internal static T[] WithInactive<T>() where T : Object => FrameArray<T>.Get();
 
         /// <summary>
-        /// FindObjectsOfType(true) kept `rescan` seconds, then swept again once SceneScan.MayRescan allows.
+        /// Includes inactive objects. Rescans after `rescan` seconds once SceneScan.MayRescan allows.
         /// </summary>
         internal static T[] Cached<T>(ref T[] items, ref float at, float rescan) where T : Object
         {
             if ((at > 0f && Time.time < at) || !SceneScan.MayRescan(at <= 0f)) return items;
 
             at = Time.time + rescan;
-            items = Object.FindObjectsOfType<T>(true);
+            items = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
             return items;
         }
 
@@ -35,7 +35,7 @@ namespace YourBuddy
             {
                 if (_frame == Time.frameCount) return _items;
 
-                _items = Object.FindObjectsOfType<T>(true);
+                _items = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
                 _frame = Time.frameCount;
                 return _items;
             }

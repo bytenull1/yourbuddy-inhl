@@ -9,6 +9,8 @@ using static YourBuddy.Items;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Idle play with something loose. Carry it a few metres and put it down, or throw it across the room.
     /// docs/items.md §5

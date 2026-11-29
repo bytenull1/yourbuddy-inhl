@@ -9,6 +9,8 @@ using static YourBuddy.Items;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Hiding from the Breathless in a closet or locker, a flee that ends behind shut doors instead
     /// of across the ship. The mod's own catch and sight both honour it. docs/fear.md §6

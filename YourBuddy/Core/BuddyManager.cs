@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using NPC.Core;
-using NPC.Core.Navigation;
 using NPC.Core.Saves;
 using NPC.Core.World;
 using Space;
@@ -10,6 +9,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// The buddy registry, focus and names, the '.buddy' sidecar's contents and the delayed spawn
     /// after a load. Tick() runs on NpcEvents.Tick, exactly while a game scene is loaded.
@@ -206,7 +207,7 @@ namespace YourBuddy
             }
 
             GameManager gm = GameManager.Instance;
-            bool sceneReady = gm != null && gm.SceneFullyLoaded && gm.PlayerShip != null && gm.PlayerShip.Pilot != null;
+            bool sceneReady = gm != null && gm.SceneFullyLoaded && NpcPlayer.Pilot != null;
 
             // A buddy destroyed without Despawn (scene unload) leaves its slot in OnDestroy; this is the backstop.
             for (int i = Buddies.Count - 1; i >= 0; i--)

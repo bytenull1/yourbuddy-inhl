@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// WindowStare and WallStare. It walks up to a window or into a corner and stares. docs/anomalies.md#windowstare-and-wallstare
     /// </summary>

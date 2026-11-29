@@ -8,6 +8,8 @@ using Space.Enums;
 // Engine boundaries for executing the production resource job without Unity.
 namespace UnityEngine
 {
+    public readonly record struct EntityId(int Value);
+
     public class Component
     {
         public Transform transform = null!;
@@ -18,7 +20,7 @@ namespace UnityEngine
         public T GetComponent<T>() => Components.TryGetValue(typeof(T), out var value) ? (T)value : default!;
         public T GetComponentInParent<T>() => GetComponent<T>();
         public bool TryGetComponent<T>(out T value) { value = GetComponent<T>(); return value is not null; }
-        public int GetInstanceID() => GetHashCode();
+        public EntityId GetEntityId() => new(GetHashCode());
         public List<Component> Children = [];
         public void GetComponentsInChildren<T>(bool inactive, List<T> into) { foreach (Component c in Children) if (c is T t) into.Add(t); }
     }

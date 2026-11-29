@@ -4,6 +4,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// The errands the buddy runs. They reach it only through IErrandBody, implemented explicitly so
     /// it adds nothing to the component's own surface. docs/behaviour.md

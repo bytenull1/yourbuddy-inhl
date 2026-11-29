@@ -614,7 +614,7 @@ namespace YourBuddy
             reason = Enum.TryParse(wornFor, out SuitReason saved) ? saved : SuitReason.Survival;
             if (Suited || suitId == 0) return;
 
-            foreach (Suit suit in UnityEngine.Object.FindObjectsOfType<Suit>(true))
+            foreach (Suit suit in UnityEngine.Object.FindObjectsByType<Suit>(FindObjectsInactive.Include))
             {
                 if (suit == null || suit.ID != suitId) continue;
 

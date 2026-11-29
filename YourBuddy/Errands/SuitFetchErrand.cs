@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// A spare suit left on the docked station is carried back aboard and set down by the ship's
     /// airlock. A suit outside stays there, since only your cycle takes the buddy through an airlock.

@@ -168,7 +168,7 @@ A gate that reopens logs the zone size and the offsets of the worst box and the 
 `YardHallway`, so it goes off once the buddy carries a box away and nobody is left in the hallway.
 Nothing keeps a sell station's room loaded.
 
-- Stations are found switched off too (`FindObjectsOfType<SellStation>(true)`, own `activeSelf` on,
+- The search includes inactive stations (`FindObjectsInactive.Include`, own `activeSelf` on,
   its room's object active; swept every `SellStationRescan`). The load point comes from the zone's
   transform, so the nearest station is chosen without loading anything.
 - The chosen station's room is loaded before the run checks its reach nodes (`StationBlocker`). It goes

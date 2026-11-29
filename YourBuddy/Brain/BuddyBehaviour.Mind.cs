@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using NPC.Core;
-using NPC.Core.Navigation;
 using NPC.Core.World;
 using Space;
 using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// The utility decider. Every urge scores itself, and one of the best few is drawn at random.
     /// An urge acts through the existing tasks. docs/behaviour.md §3

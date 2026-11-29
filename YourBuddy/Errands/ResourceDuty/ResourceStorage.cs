@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     // Storage follows active room-anchored nodes, not a fixed ship layout. docs/resources.md
     internal static class ResourceStorage
     {

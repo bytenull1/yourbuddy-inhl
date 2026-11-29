@@ -1,9 +1,10 @@
-using NPC.Core.Navigation;
 using NPC.Core.World;
 using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Move. Left on a station, it turns up where you are. docs/anomalies.md#move
     /// </summary>

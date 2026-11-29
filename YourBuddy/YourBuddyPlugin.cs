@@ -207,7 +207,7 @@ namespace YourBuddy
             GameObject npcGo = Instantiate(playerPrefab.gameObject, position, rotation);
             npcGo.SetActive(false);
 
-            Player realPlayer = GameManager.Instance.PlayerShip.Pilot;
+            Player? realPlayer = NpcPlayer.Pilot;
             if (realPlayer != null)
             {
                 Animator realAnimator = realPlayer.GetComponentInChildren<Animator>(true);

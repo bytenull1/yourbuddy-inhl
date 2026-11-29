@@ -9,6 +9,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     // One slot, one owner; each handoff remains a normal reach/carry leg. docs/resources.md
     internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
     {
@@ -45,7 +47,7 @@ namespace YourBuddy
         private readonly List<ReachMemo> reachMemo = [];
 
         private readonly bool[] needed = new bool[ResourceKinds.Count];
-        private readonly HashSet<int> beforePurchase = [];
+        private readonly HashSet<EntityId> beforePurchase = [];
         private readonly HashSet<Grabbable> stagedItems = [];
         private readonly List<ResourceContainer> candidates = [];
         private Comparison<ResourceContainer>? candidateOrder;
@@ -817,7 +819,7 @@ namespace YourBuddy
             }
             beforePurchase.Clear();
             foreach (ResourceContainer existing in SceneScan.ThisFrame<ResourceContainer>())
-                beforePurchase.Add(existing.GetInstanceID());
+                beforePurchase.Add(existing.GetEntityId());
             int cash = player.CashSystem.Cash;
             bool uncertain = false;
             try
@@ -847,7 +849,7 @@ namespace YourBuddy
             int count = 0;
             foreach (ResourceContainer candidate in SceneScan.ThisFrame<ResourceContainer>())
             {
-                if (beforePurchase.Contains(candidate.GetInstanceID()) || candidate.Type != ResourceKinds.Type(kind) ||
+                if (beforePurchase.Contains(candidate.GetEntityId()) || candidate.Type != ResourceKinds.Type(kind) ||
                     (candidate.transform.position - purchaseOutlet).sqrMagnitude > OutletSqr) continue;
                 bought = candidate;
                 count++;

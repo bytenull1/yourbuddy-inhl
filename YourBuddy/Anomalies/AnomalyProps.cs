@@ -293,7 +293,7 @@ namespace YourBuddy
             GameObject? prefab = Resources.Load<GameObject>(BloodPrefab);
             if (prefab != null && prefab.TryGetComponent(out Cleanable fromPrefab)) return _bloodTemplate = fromPrefab;
 
-            foreach (Cleanable dirt in Object.FindObjectsOfType<Cleanable>(true))
+            foreach (Cleanable dirt in Object.FindObjectsByType<Cleanable>(FindObjectsInactive.Include))
             {
                 if (dirt == null || dirt is SolarPanel || !dirt.name.StartsWith("DirtBlood") || dirt.name.StartsWith("DirtBloodSmudge")) continue;
 
