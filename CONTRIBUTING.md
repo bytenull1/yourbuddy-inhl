@@ -134,6 +134,8 @@ For mutation testing, run `dotnet tool restore` once, then `dotnet stryker` in a
 changes the production files in `Subject/` one small edit at a time and reports each edit no check
 notices (a surviving mutant) in `StrykerOutput/`. Each survivor is a bug the checks would miss.
 Each production file is mutated by the one harness that tests it; others link it only to compile.
+Stryker's Buildalyzer step passes `SolutionDir` to MSBuild without escaping commas, so run it from a
+comma-free path (on Windows, map a temporary drive with `subst` if a parent folder contains a comma).
 
 ---
 
