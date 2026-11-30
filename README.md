@@ -270,7 +270,8 @@ The project is an SDK-style class library targeting **.NET Standard 2.1**, so no
 
 4. **Build the project**
    - From the command line, in the repository root: `dotnet build YourBuddy/YourBuddy.csproj -c Release`
-   - In Visual Studio / Rider: open `YourBuddy.slnx` and build the `Release` configuration.
+   - In Visual Studio / Rider: open `YourBuddy.slnx` for the sibling checkouts and build `Release`.
+     With only YourBuddy checked out, open `YourBuddy.Standalone.slnx` and use the DLL in `lib/`.
    - There is no framework/toolset mismatch to worry about - `netstandard2.1` builds the same way on any platform with the .NET SDK installed.
 
 5. **Output file**

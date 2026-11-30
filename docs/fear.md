@@ -44,7 +44,7 @@ exceptions:
   and stops fleeing mid-run;
 - **within `FearPanicDist`** it is felt from any side.
 
-**The cloak does not hide it.** `Breathless.Data.visible` is ignored. Walls and shut doors still do.
+**Walls and shut doors block Buddy's sight.** Its fear check also sees a cloaked Breathless.
 
 ---
 
