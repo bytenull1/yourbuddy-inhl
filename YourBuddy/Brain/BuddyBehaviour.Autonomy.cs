@@ -442,6 +442,7 @@ namespace YourBuddy
         private string? orderedSide = null;
         private float orderedSideUntil = 0f;
         private float orderedSideCheckAt = 0f;
+        private readonly List<string> orderedIndoorOwners = [];
 
         /// <summary>
         /// The owner a wander picks its goals on. An autonomous one keeps the owner it was chosen on.
@@ -460,7 +461,8 @@ namespace YourBuddy
                 if (Time.time < orderedSideCheckAt) return orderedSide;
 
                 orderedSideCheckAt = Time.time + 2f;
-                if (OwnerHasIndoorNode(orderedSide)) return orderedSide;
+                NavGraph.CollectActiveIndoorOwners(orderedIndoorOwners);
+                if (orderedIndoorOwners.Contains(orderedSide)) return orderedSide;
             }
 
             string? previous = orderedSide;
@@ -475,31 +477,11 @@ namespace YourBuddy
             return orderedSide;
         }
 
-        private static bool OwnerHasIndoorNode(string owner)
+        private string? RandomIndoorOwner()
         {
-            for (int i = 0; i < NavGraph.NodeCount; i++)
-            {
-                if (NavGraph.GetNodeOwner(i) == owner && NavGraph.GetNodeType(i) != NodeType.Outdoor &&
-                    NavGraph.IsNodeActive(i)) return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// One of the owners with an active indoor node, each as likely as the next however many nodes it has.
-        /// </summary>
-        private static string? RandomIndoorOwner()
-        {
-            List<string> owners = [];
-            for (int i = 0; i < NavGraph.NodeCount; i++)
-            {
-                string? owner = NavGraph.GetNodeOwner(i);
-                if (owner == null || owners.Contains(owner) || NavGraph.GetNodeType(i) == NodeType.Outdoor ||
-                    !NavGraph.IsNodeActive(i)) continue;
-
-                owners.Add(owner);
-            }
-            return owners.Count > 0 ? owners[Random.Range(0, owners.Count)] : null;
+            NavGraph.CollectActiveIndoorOwners(orderedIndoorOwners);
+            return orderedIndoorOwners.Count > 0
+                ? orderedIndoorOwners[Random.Range(0, orderedIndoorOwners.Count)] : null;
         }
 
         // The docked station's docking corridor, by room name; looked up once per station.
