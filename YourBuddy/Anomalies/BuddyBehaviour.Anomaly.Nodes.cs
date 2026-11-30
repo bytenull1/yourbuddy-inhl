@@ -22,13 +22,9 @@ namespace YourBuddy
         private static List<Vector3> GroundNodes(Vector3 center, string? owner, float min, float max, float rise)
         {
             NodesFound.Clear();
-            NavGraph.CollectActiveNodes(ActiveNodes);
+            NavGraph.CollectActiveNodes(ActiveNodes, owner, NodeType.Ground);
             foreach (Vector3 node in ActiveNodes)
             {
-                if (NavGraph.TypeAt(node) != NodeType.Ground) continue;
-
-                if (owner != null && NavGraph.NearestActiveNodeOwner(node, 0.25f) != owner) continue;
-
                 if (Mathf.Abs(node.y - center.y) > rise) continue;
 
                 float d = FlatDistance(node, center);

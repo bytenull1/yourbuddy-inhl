@@ -31,11 +31,9 @@ namespace YourBuddy
         internal static void Candidates(Vector3 near, List<Vector3> points)
         {
             points.Clear();
-            NavGraph.CollectActiveNodes(ActiveNodes);
+            NavGraph.CollectActiveNodes(ActiveNodes, NavGraph.ShipOwner, NodeType.Ground);
             foreach (Vector3 node in ActiveNodes)
             {
-                if (NavGraph.NearestActiveNodeOwner(node, 0.25f) != NavGraph.ShipOwner ||
-                    NavGraph.TypeAt(node) != NodeType.Ground) continue;
                 foreach (Vector3 offset in Offsets) points.Add(node + offset);
             }
             points.Sort((a, b) => (a - near).sqrMagnitude.CompareTo((b - near).sqrMagnitude));
