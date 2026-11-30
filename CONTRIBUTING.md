@@ -102,6 +102,12 @@ never reach `main`.
 
 If B does not need A's code, start it from `main` instead. Avoid chains longer than two.
 
+### Versioning and releases
+
+Follow the [shared versioning rules](https://github.com/bytenull1/npc-core-inhl/blob/isolated-inhale-090/CONTRIBUTING.md#versioning-and-releases).
+When YourBuddy starts using a new NPC.Core API, rebuild against the NPC.Core release that introduced
+it and verify the minimum version embedded in its `BepInDependency` attribute.
+
 ### Changing the shipped nav graph
 
 The graph ships with NPC.Core; see [its CONTRIBUTING](https://github.com/bytenull1/npc-core-inhl/blob/main/CONTRIBUTING.md#changing-the-shipped-nav-graph).
