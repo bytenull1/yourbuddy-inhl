@@ -12,6 +12,7 @@ namespace YourBuddy
     {
         private static readonly Collider[] Overlaps = new Collider[96];
         private static readonly RaycastHit[] Hits = new RaycastHit[32];
+        private static readonly List<Vector3> ActiveNodes = [];
         private static readonly Vector3[] Offsets =
         [Vector3.zero, new(-.4f, 0, 0), new(.4f, 0, 0), new(0, 0, -.4f), new(0, 0, .4f),
             new(-.8f, 0, 0), new(.8f, 0, 0), new(0, 0, -.8f), new(0, 0, .8f),
@@ -30,11 +31,11 @@ namespace YourBuddy
         internal static void Candidates(Vector3 near, List<Vector3> points)
         {
             points.Clear();
-            for (int i = 0; i < NavGraph.NodeCount; i++)
+            NavGraph.CollectActiveNodes(ActiveNodes);
+            foreach (Vector3 node in ActiveNodes)
             {
-                if (!NavGraph.IsNodeActive(i) || NavGraph.GetNodeOwner(i) != NavGraph.ShipOwner ||
-                    NavGraph.GetNodeType(i) != NodeType.Ground) continue;
-                Vector3 node = NavGraph.GetNodeWorld(i);
+                if (NavGraph.NearestActiveNodeOwner(node, 0.25f) != NavGraph.ShipOwner ||
+                    NavGraph.TypeAt(node) != NodeType.Ground) continue;
                 foreach (Vector3 offset in Offsets) points.Add(node + offset);
             }
             points.Sort((a, b) => (a - near).sqrMagnitude.CompareTo((b - near).sqrMagnitude));

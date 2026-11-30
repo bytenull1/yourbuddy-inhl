@@ -13,6 +13,7 @@ namespace YourBuddy
     public sealed partial class BuddyBehaviour
     {
         private static readonly List<Vector3> NodesFound = [];
+        private static readonly List<Vector3> ActiveNodes = [];
 
         /// <summary>
         /// Active ground nodes on `owner` (any when null), `min`..`max` from `center` on the flat and within
@@ -21,13 +22,13 @@ namespace YourBuddy
         private static List<Vector3> GroundNodes(Vector3 center, string? owner, float min, float max, float rise)
         {
             NodesFound.Clear();
-            for (int i = 0; i < NavGraph.NodeCount; i++)
+            NavGraph.CollectActiveNodes(ActiveNodes);
+            foreach (Vector3 node in ActiveNodes)
             {
-                if (!NavGraph.IsNodeActive(i) || NavGraph.GetNodeType(i) != NodeType.Ground) continue;
+                if (NavGraph.TypeAt(node) != NodeType.Ground) continue;
 
-                if (owner != null && NavGraph.GetNodeOwner(i) != owner) continue;
+                if (owner != null && NavGraph.NearestActiveNodeOwner(node, 0.25f) != owner) continue;
 
-                Vector3 node = NavGraph.GetNodeWorld(i);
                 if (Mathf.Abs(node.y - center.y) > rise) continue;
 
                 float d = FlatDistance(node, center);
