@@ -67,11 +67,6 @@ namespace YourBuddy
         /// </summary>
         internal BuddyConversation? Conversation { get; set; }
 
-        /// <summary>
-        /// The animated body a double copies, set by SpawnBuddy. docs/anomalies.md#sleeper
-        /// </summary>
-        internal GameObject? Model { get; set; }
-
         // Tuning. docs/reference.md#1-tuning-constants
         private const float BloodySeconds = 150f;
         private const float BloodySeenRate = 15f;
@@ -180,13 +175,11 @@ namespace YourBuddy
                 AnomalyKind.WallStare => StartWallStare(),
                 AnomalyKind.BotTalk => StartBotTalk(you, seen),
                 AnomalyKind.Bloody => StartBloody(kind, seen, dist),
-                AnomalyKind.ShutDoors => StartShutDoors(you),
                 AnomalyKind.Statue => StartStatue(kind, dist, withYou),
                 AnomalyKind.Meat => StartCaught(you, seen),
                 AnomalyKind.Pipe => !seen ? StartPipe(dist, withYou) : "you are watching it",
                 AnomalyKind.Move => StartMove(you),
-                AnomalyKind.Smile or AnomalyKind.UnderTheSuit => StartFlicker(kind, withYou),
-                AnomalyKind.Sleeper => StartSleeper(you, dist, sameVessel),
+                AnomalyKind.Smile or AnomalyKind.Skinless => StartFlicker(kind, withYou),
                 AnomalyKind.Stalker => !seen ? StartStalker(dist, withYou) : "you are watching it",
                 AnomalyKind.BehindYou => !seen && dist >= 6f ? StartVanish(kind, Random.Range(20f, 45f)) : "you could see it go",
                 _ => "unknown",
@@ -456,7 +449,7 @@ namespace YourBuddy
                 anomalySightAt = now + SightSampleSeconds;
                 bool seen = !vanished && PlayerView.SeesBody(transform, agent.FloorUnderNpc());
                 if (seen) anomalySeenFor += SightSampleSeconds;
-                // A flicker is witnessed when it flashes, a sleeper when it is found.
+                // A flicker is witnessed when it flashes.
                 if (seen && !Anomalies.Has(anomaly, AnomalyTraits.OwnCue) && !anomalyComing) anomalyWitnessed = true;
                 // Watched, the blood's time runs out faster, as if it wanted it gone before you looked
                 // too closely. docs/anomalies.md#bloody
@@ -469,9 +462,6 @@ namespace YourBuddy
 
             switch (anomaly)
             {
-                case AnomalyKind.ShutDoors:
-                    UpdateShutDoors(now);
-                    break;
                 case AnomalyKind.ClosetAmbush:
                     // Fear took the closet over, or the hide ended some other way. docs/invariants.md#fear-owns-the-buddy
                     if (!hideAmbush) EndAnomaly(Hiding ? "it is hiding from the Breathless now" : "out of the closet");
@@ -509,42 +499,14 @@ namespace YourBuddy
                     UpdateMove(now, dist);
                     break;
                 case AnomalyKind.Smile:
-                case AnomalyKind.UnderTheSuit:
+                case AnomalyKind.Skinless:
                     UpdateFlicker(now, dist);
-                    break;
-                case AnomalyKind.Sleeper:
-                    UpdateSleeper(now, dist);
                     break;
                 case AnomalyKind.Vanish:
                 case AnomalyKind.BehindYou:
                     UpdateVanished(now, you);
                     break;
             }
-        }
-
-        /// <summary>
-        /// Through a door, straight on to the next; at the end of a pass, a moment for the closes still owed.
-        /// Then the closet. The round as a whole ends at anomalyUntil.
-        /// </summary>
-        private void UpdateShutDoors(float now)
-        {
-            if (doorsHiding)
-            {
-                // Fear took the closet over, or it came out. docs/invariants.md#fear-owns-the-buddy
-                if (!hideAmbush) EndAnomaly(Hiding ? "it is hiding from the Breathless now" : "out of the closet");
-
-                return;
-            }
-            if (now >= anomalyUntil)
-            {
-                EndAnomaly($"{DoorsShut()} of {doorsToShut.Count} doors shut (out of time)");
-                return;
-            }
-            if (anomalyWalking) return;
-
-            if (doorsSettling && now < doorsSettleUntil && DoorsShut() < doorsToShut.Count) return;
-
-            NextDoorOrEnd("the round is done");
         }
 
         private void UpdateNoises(float now, float dist)
@@ -735,17 +697,9 @@ namespace YourBuddy
                 case AnomalyKind.Statue:
                 case AnomalyKind.Stalker:
                     return anomalySeen ? (true, AnomalyFacing.You) : (false, AnomalyFacing.Usual);
-                case AnomalyKind.Sleeper:
-                    // You found the one in the capsule, so it stands where it is, facing you, until you see it.
-                    return anomalyStep == 2 && !sleeperActorFound ? (true, AnomalyFacing.You) : (false, AnomalyFacing.Usual);
                 case AnomalyKind.Bloody:
                     // Got away from you, so it stays there to get clean.
                     return (anomalyStep == 2, AnomalyFacing.Usual);
-                case AnomalyKind.ShutDoors:
-                    // In the closet the hide steers it.
-                    if (doorsHiding) return (false, AnomalyFacing.Usual);
-
-                    return anomalyWalking ? (false, AnomalyFacing.Usual) : (true, AnomalyFacing.Point);
                 case AnomalyKind.WindowStare:
                 case AnomalyKind.WallStare:
                     return anomalyWalking ? (false, AnomalyFacing.Usual) : (true, AnomalyFacing.Point);
@@ -779,7 +733,7 @@ namespace YourBuddy
             if (anomaly == AnomalyKind.Bloody && anomalyStep == 2 && fearState != FearState.Calm) anomalyStep = 0;
 
             bool holds = AnomalyPose().Holds;
-            if (holds && anomaly is AnomalyKind.Statue or AnomalyKind.Stalker or AnomalyKind.Sleeper) agent.ClearMoveTarget();
+            if (holds && anomaly is AnomalyKind.Statue or AnomalyKind.Stalker) agent.ClearMoveTarget();
 
             return holds;
         }
@@ -820,7 +774,6 @@ namespace YourBuddy
             ShowFlicker(false);
             flickerTexture = null;
             flickerWearing = null;
-            RemoveSleeper();
             ReleaseBot();
             agent.KnowsEveryCode = false;
             anomalyComing = false;
@@ -838,8 +791,6 @@ namespace YourBuddy
                 agent.DropPlan();
                 agent.ClearMoveTarget();
             }
-            doorsToShut.Clear();
-            doorsHiding = false;
             if (hideAmbush)
             {
                 // With the Breathless about it stays in, hiding for real now. docs/invariants.md#fear-owns-the-buddy

@@ -165,7 +165,7 @@ namespace YourBuddy
         /// <summary>
         /// What the body wears now with an embedded overlay painted over it, at the larger of the two sizes,
         /// point sampled so the skin flickers. The overlays follow the suit's atlas layout.
-        /// Null when either cannot be read. docs/anomalies.md#smile-and-underthesuit
+        /// Null when either cannot be read. docs/anomalies.md#smile-and-skinless
         /// </summary>
         internal static Texture2D? Overlaid(Component body, string resource, out Texture? wearing)
         {

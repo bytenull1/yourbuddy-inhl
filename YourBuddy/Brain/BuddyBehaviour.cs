@@ -423,8 +423,6 @@ namespace YourBuddy
 
         private void OnDestroy()
         {
-            // A double lives outside the buddy. docs/invariants.md#an-anomaly-puts-back-what-it-changed
-            RemoveSleeper();
             BuddyManager.Unregister(this);
         }
     }

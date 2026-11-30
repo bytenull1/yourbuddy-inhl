@@ -366,7 +366,6 @@ namespace YourBuddy
             NpcAgent agent = NpcAgent.Attach(npcGo, new NpcIdentity(BuddyBehaviour.ModName, buddyName, buddyNumber), body,
                 new BuddyAgentSettings(buddy), buddy);
             buddy.Init(agent);
-            buddy.Model = animatedModel;
             BuddyManager.Register(buddy);
             BuddyConversation conversation = new(buddy);
             buddy.Conversation = conversation;

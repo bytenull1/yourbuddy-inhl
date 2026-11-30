@@ -39,7 +39,6 @@ namespace YourBuddy
         BotTalk,
         Bloody,
         ClosetAmbush,
-        ShutDoors,
         Statue,
         Meat,
         Pipe,
@@ -47,8 +46,7 @@ namespace YourBuddy
         Smile,
         Stalker,
         BehindYou,
-        UnderTheSuit,
-        Sleeper
+        Skinless
     }
 
     /// <summary>
@@ -66,7 +64,7 @@ namespace YourBuddy
         Background = 4,
         /// <summary>It leaves something behind, so it counts as had even unseen. docs/anomalies.md#once-per-save</summary>
         Lasting = 8,
-        /// <summary>Witnessed only at its own moment (the flash, the open capsule), not by seeing the buddy.</summary>
+        /// <summary>Witnessed only at its own moment (the flash), not by seeing the buddy.</summary>
         OwnCue = 16,
     }
 
@@ -109,7 +107,6 @@ namespace YourBuddy
             new(AnomalyKind.BotTalk, AnomalySeverity.Strange, 2.5f, "talking with the Shipyard's robot", IgnoresYou),
             new(AnomalyKind.Bloody, AnomalySeverity.Scary, 1f, "covered in blood", IgnoresYou | Deaf | Background),
             new(AnomalyKind.ClosetAmbush, AnomalySeverity.Scary, 1f, "an ambush from a closet"),
-            new(AnomalyKind.ShutDoors, AnomalySeverity.Scary, 0.7f, "shutting every door"),
             new(AnomalyKind.Statue, AnomalySeverity.Scary, 0.9f, "moving only while unseen", IgnoresYou),
             // Fits only at the docked Shipyard, away from its cryo room, and should win when it does.
             new(AnomalyKind.Meat, AnomalySeverity.Scary, 1.5f, "caught in the cryo room", IgnoresYou | Deaf | Lasting),
@@ -119,8 +116,7 @@ namespace YourBuddy
             new(AnomalyKind.Smile, AnomalySeverity.Scary, 0.9f, "a bloody smile, for a blink", Background | OwnCue),
             new(AnomalyKind.Stalker, AnomalySeverity.Extreme, 1f, "the bloody stalker", IgnoresYou | Deaf),
             new(AnomalyKind.BehindYou, AnomalySeverity.Extreme, 1f, "right behind you", IgnoresYou | Deaf),
-            new(AnomalyKind.UnderTheSuit, AnomalySeverity.Extreme, 0.9f, "something under the suit, for a blink", Background | OwnCue),
-            new(AnomalyKind.Sleeper, AnomalySeverity.Extreme, 1.2f, "still asleep in its cryo capsule", Background | OwnCue),
+            new(AnomalyKind.Skinless, AnomalySeverity.Extreme, 0.9f, "skinless, for a blink", Background | OwnCue),
         ];
 
         internal static AnomalyInfo Info(AnomalyKind kind) => All[(int)kind];

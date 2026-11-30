@@ -263,9 +263,6 @@ See [anomalies.md §1](anomalies.md#1-how-often-and-how-far).
 | `ComeMaxDist` / `ComeSeconds` | 30 m / 60 s | Whisper and Noises not near: it comes up to you from this far, for at most this long |
 | `WhisperDist` | 4 m | Whisper says its line this near |
 | `NoisesVolume` | 1.25 | Noises' sounds over their own volume |
-| `DoorPassDist` | 1.6 m | how far past a doorway it walks before the door is shut behind it |
-| `DoorLegSeconds` / `DoorSettleSeconds` | 20 / 3 s | a walk through one door gives up; at the end of a pass, the most it waits for the doors still owed to shut |
-| `MaxDoors` | 4 | doors in one round |
 | `WrongNameSeconds` | 900 s | the wrong name waits this long for the window |
 | `BotTalkMinDist` / `BotTalkMaxDist` | 12 / 45 m | you this far from the Shipyard's robot ([anomalies.md](anomalies.md#bottalk)) |
 | `BotStandMin` / `BotStandMax` | 1.2 / 2.2 m | where it stands from the robot |
@@ -294,22 +291,14 @@ See [anomalies.md §1](anomalies.md#1-how-often-and-how-far).
 | `MoveStareSeconds` | 3 s | found, it stares this long, silent, before it follows |
 | `LaterLineSeconds` | 10 s | Move's and BehindYou's line comes this long after ([anomalies.md](anomalies.md#3-what-it-says)) |
 | `LaterLineDist` / `LaterLineGiveUpSeconds` | 8 m / 120 s | said within this of you, out of your sight; not said this long after due, only logged |
-| `FlickerWaitSeconds` | 240 s | Smile, UnderTheSuit: the most it waits for you to look ([anomalies.md](anomalies.md#smile-and-underthesuit)) |
+| `FlickerWaitSeconds` | 240 s | Smile, Skinless: the most it waits for you to look ([anomalies.md](anomalies.md#smile-and-skinless)) |
 | `FlickerMinDist` / `FlickerMaxDist` | 1.5 / 7 m | you this far from it |
 | `FlickerLookAngle` / `FlickerFacingAngle` | 25° / 50° | its head this near the middle of your view; it faces you this squarely |
 | `SmileBeats` / `FleshBeats` | 0.2, 0.12, 0.12 / 0.12 s | the flicker: on, off, on |
-| `SleeperMinDist` | 8 m | Sleeper: you this far from its capsule; it half that ([anomalies.md](anomalies.md#sleeper)) |
-| `SleeperWithYouDist` | 25 m | the buddy this near you, on your ship |
-| `SleeperWaitSeconds` | 900 s | the most the capsule waits for you |
-| `SleeperOpenDist` / `SleeperOpenAngle` | 2.5 m / 60° | it opens with you this near the sleeper's head, it this near the middle of your view |
-| `SleeperSeeDist` / `SleeperLookAngle` / `SleeperGoneUnseenSeconds` | 6 m / 45° / 1 s | found, you still look at it within these; not for 1 s, the capsule is empty |
-| `SleeperStareSeconds` | 30 s | the most the buddy stands facing you, waiting to be seen |
 | `MeatScale` | 1.5 | the meat's size over its model ([anomalies.md](anomalies.md#the-mess-and-the-meat-model)) |
 | `MessSeenDist` / `MessNearDist` | 10 / 4 m | a mess counts as visited once you see it within, or come within |
 | `MessGoneDist` | 15 m | a visited mess's pieces go this far from you, out of sight |
 | `LandSpeed` / `GapSeconds` | 1.5 m/s / 0.4 s | the meat squelches landing faster than this; at most this often |
-| `DoorClearDist` | 1.6 m | the least a ShutDoors stand is from the door |
-| `MaxDoorPasses` | 2 | passes over the doors still open |
 
 ### Sounds - `ScareSounds.cs`
 

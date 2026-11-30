@@ -90,8 +90,6 @@ namespace YourBuddy
         /// In the closet as an anomaly, to jump out at you. docs/anomalies.md#closetambush
         /// </summary>
         private bool hideAmbush = false;
-        /// <summary>The ambush steps out without a shriek (after ShutDoors). docs/anomalies.md#shutdoors</summary>
-        private bool hideAmbushSilent = false;
         /// <summary>
         /// It jumps out once you are this near the spot on its deck, and gives up after AmbushMaxSeconds.
         /// </summary>
@@ -559,7 +557,6 @@ namespace YourBuddy
             hideFromFear = false;
             hideOrdered = false;
             hideAmbush = false;
-            hideAmbushSilent = false;
             hideStillAfraid = true;
             agent.ClearMoveTarget();
             agent.DropPlan();
@@ -666,8 +663,7 @@ namespace YourBuddy
                 Transform you = player.Controller.CachedTransform;
                 Vector3 toYou = you.position - hideStand;
                 toYou.y = 0f;
-                // After ShutDoors it waits to be found: only the door opening brings it out.
-                if (!hideAmbushSilent && toYou.sqrMagnitude <= AmbushTriggerDist * AmbushTriggerDist && OnPlayersDeck(you))
+                if (toYou.sqrMagnitude <= AmbushTriggerDist * AmbushTriggerDist && OnPlayersDeck(you))
                 {
                     JumpOut("you walked past");
                     return;
@@ -686,19 +682,13 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// Doors open and out at once with a shriek, with no pause to open them; after ShutDoors, in silence.
+        /// Doors open and out at once with a shriek, with no pause to open them.
         /// </summary>
         private void JumpOut(string why)
         {
-            bool silent = hideAmbushSilent;
-            YourBuddyPlugin.Log.LogInfo($"[anomaly] {(silent ? "Steps" : "Jumps")} out of {hideName} - {why}");
+            YourBuddyPlugin.Log.LogInfo($"[anomaly] Jumps out of {hideName} - {why}");
             LeaveHidingSpot(why, false);
             hidePhaseUntil = Time.time + 0.1f;
-            if (silent)
-            {
-                Startle(20);
-                return;
-            }
             if (!ScareSounds.Play(ScareSound.Shriek, agent.GroundPos(1.2f))) ScareSounds.Play(ScareSound.Creature, agent.GroundPos(1.2f));
 
             Startle(35);
