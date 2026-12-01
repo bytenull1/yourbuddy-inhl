@@ -35,13 +35,23 @@ bit unnerving. Try it yourself.
 
 ## Installation
 
-1. Install **[BepInEx 5](https://github.com/BepInEx/BepInEx/releases)** next to the game's executable:
-   `BepInEx_win_x64_5.x.x.zip` on Windows, `BepInEx_linux_x64_5.x.x.zip` on Linux,
-   `BepInEx_macos_universal_5.x.x.zip` on macOS (next to the `.app`).
-2. Download the zip from [Releases](https://github.com/bytenull1/yourbuddy-inhl/releases) (contains
-   `YourBuddy.dll` and `NPC.Core.dll`) and extract it into `BepInEx/plugins/`.
-3. Launch the game. On Linux and macOS, start it through `run_bepinex.sh`, with `executable_name` set to
-   the game's `.x86_64` file or `.app` folder.
+1. On public 0.9.0 Windows x64 (Mono), extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
+   (`BepInEx_win_x64_5.4.23.6.zip`) beside the game executable. On Linux or macOS,
+   use the matching BepInEx 5 archive and launch through `run_bepinex.sh` with
+   `executable_name` set to the game's `.x86_64` file or `.app` folder.
+2. On Windows, before launching with mods, create `BepInEx/config/BepInEx.cfg`
+   with the block below, or edit the existing section.
+3. Install [NPC.Core 1.1.0 or newer](https://github.com/bytenull1/npc-core-inhl/releases)
+   by extracting `NPC.Core.dll` into `BepInEx/plugins/`.
+4. Extract `YourBuddy.dll` from the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
+   into the same `BepInEx/plugins/` folder and launch the game.
+
+```ini
+[Preloader.Entrypoint]
+Assembly = Assembly-CSharp.dll
+Type = SceneLoader
+Method = Awake
+```
 
 > To see the log while playing, set `Enabled = true` under `[Logging.Console]` in `BepInEx/config/BepInEx.cfg`.
 

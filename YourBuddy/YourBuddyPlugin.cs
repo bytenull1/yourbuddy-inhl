@@ -17,7 +17,7 @@ namespace YourBuddy
     /// doors, mortality, space protection), with its own save sidecar. See README.md and
     /// docs/architecture.md.
     /// </summary>
-    [BepInPlugin("com.bytenull1.yourbuddy", "YourBuddy Mod", "1.0.9")]
+    [BepInPlugin("com.bytenull1.yourbuddy", "YourBuddy Mod", "1.1.0")]
     [BepInDependency(NpcCorePlugin.Guid, NpcCorePlugin.Version)]
     public sealed class YourBuddyPlugin : BaseUnityPlugin
     {
