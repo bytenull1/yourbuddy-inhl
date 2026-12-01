@@ -32,6 +32,6 @@ jobs:
           global-json-file: yourbuddy-inhl/global.json
       - name: Check harnesses
         run: |
-          for p in CommandChecks ResourceChecks ResourceJobChecks; do
+          for p in CommandChecks ResourceChecks ResourceJobChecks ItemPolicyChecks; do
             dotnet test "yourbuddy-inhl/tools/$p/$p.csproj" -c Release --logger "console;verbosity=detailed"
           done

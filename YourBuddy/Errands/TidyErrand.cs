@@ -253,7 +253,7 @@ namespace YourBuddy
                 ContainedItems.UnionWith(inside);
                 if (!InBounds(spot.Face, here, floorY, spot.Root)) continue;
 
-                Grabbable? trash = inside.Find(item => IsTrash(item) && TakeBlocker(item) == null);
+                Grabbable? trash = inside.Find(item => IsTidyTarget(item) && TakeBlocker(item) == null);
                 if (trash == null || spot.StructureOff()) continue;
 
                 TrashContainer container = new(spot.Root, spot.Doors, spot.Contents, spot.Root.GetComponent<HidingSpot>());
@@ -267,7 +267,7 @@ namespace YourBuddy
 
             foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
             {
-                if (ContainedItems.Contains(item) || TakeBlocker(item) != null || !IsTrash(item)) continue;
+                if (ContainedItems.Contains(item) || TakeBlocker(item) != null || !IsTidyTarget(item)) continue;
 
                 Vector3 point = ItemTop(item);
                 if (!InBounds(point, here, floorY, item.transform)) continue;

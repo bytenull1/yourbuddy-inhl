@@ -51,7 +51,6 @@ namespace YourBuddy
         /// </summary>
         private const float PlayDropFlat = 0.1f;
         private const float PlayDropAimHeight = 0.3f;
-        private const float PlayDropLift = 0.05f;
         private const float PlaySightHeight = 0.3f;
         /// <summary>
         /// Nothing is put down or tossed within this of an item zone or a trash can slot.
@@ -61,7 +60,7 @@ namespace YourBuddy
         /// How long it holds the item before the throw while turning to face the way it goes. At most
         /// this long, or until the buddy is within PlayAimAngle of it.
         /// </summary>
-        private const float PlayLiftSeconds = 0.5f;
+        private const float PlayLiftSeconds = 0.25f;
         private const float PlayAimSeconds = 1f;
         private const float PlayAimAngle = 20f;
         /// <summary>
@@ -90,11 +89,12 @@ namespace YourBuddy
         private const float PlayThrowPlayerAngle = 35f;
         private const float PlayThrowPlayerDist = 8f;
         /// <summary>
-        /// An item set down (put back or at a carry's spot) is lowered at this pace, not dropped.
+        /// Non-trash items (under ItemPlayAnything) or near-machine drops are lowered at this pace;
+        /// loose disposable trash on clear open floor uses a quick floor drop.
         /// </summary>
-        private const float PlayLowerSpeed = 0.8f;
+        private const float PlayLowerSpeed = 1.4f;
         private const float PlayLowerArrival = 0.03f;
-        private const float PlayLowerSeconds = 2f;
+        private const float PlayLowerSeconds = 1.2f;
         private const float PlayWatchSeconds = 2f;
 
         private static readonly List<Grabbable> PlayItems = [];
@@ -500,8 +500,8 @@ namespace YourBuddy
                     if (task.ToSpot)
                     {
                         float carried = Vector3.Distance(task.HomeCentre, task.DropAt);
-                        Lower(task, task.DropAt + Vector3.up * (Body.Hands.Extents.y + PlayDropLift), null,
-                              $"carried '{task.ItemLabel}' {carried:0.0}m and put it down");
+                        string done = $"carried '{task.ItemLabel}' {carried:0.0}m and put it down";
+                        ReleaseAtFloor(task, task.DropAt, true, done);
                         break;
                     }
                     return PickUp(task);
@@ -563,8 +563,11 @@ namespace YourBuddy
                 // The last throw of the game is not thrown but put down where it landed, so nothing is left lost.
                 if (task.Throws >= task.MaxThrows)
                 {
-                    Lower(task, Body.GroundPos(Body.Hands.Extents.y + PlayDropLift) + Body.Transform.forward * Body.Hands.Forward, null,
-                          $"threw '{task.ItemLabel}' {task.Throws} time(s), then put it down");
+                    Vector3 spot = Body.GroundPos(0f) + Body.Transform.forward * Body.Hands.Forward;
+                    bool floorClear = NavProbe.TryFloorHeight(spot, out float floorY);
+                    if (floorClear) spot.y = floorY;
+                    ReleaseAtFloor(task, spot, floorClear,
+                        $"threw '{task.ItemLabel}' {task.Throws} time(s), then put it down");
                     return Vector3.zero;
                 }
                 AimThrow(task, PlayLiftSeconds);
@@ -677,6 +680,26 @@ namespace YourBuddy
                 room = Mathf.Min(room, ThrowHits[i].distance);
             }
             return room;
+        }
+
+        /// <summary>
+        /// Releases loose trash directly onto open floor where placement rules allow it, or lowers
+        /// non-trash items and near-machine placements smoothly. docs/items.md §5
+        /// </summary>
+        private void ReleaseAtFloor(PlayTask task, Vector3 floorSpot, bool floorClear, string done)
+        {
+            CollectMachineZones();
+            ItemReleaseMode mode = ItemPolicy.ChooseReleaseMode(
+                CategoryOf(task.Item), ItemReleaseContext.PlayFloor, NearMachine(floorSpot), floorClear);
+            if (mode == ItemReleaseMode.QuickFloorDrop)
+            {
+                Vector3 drop = new(floorSpot.x, ItemPolicy.QuickDropCentreY(floorSpot.y, Body.Hands.Extents.y), floorSpot.z);
+                Body.Hands.PutDown(drop, Vector3.zero);
+                Done(task, done);
+                return;
+            }
+            Vector3 lower = new(floorSpot.x, ItemPolicy.CarefulLowerCentreY(floorSpot.y, Body.Hands.Extents.y), floorSpot.z);
+            Lower(task, lower, null, done);
         }
 
         /// <summary>

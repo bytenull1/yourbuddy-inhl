@@ -173,10 +173,11 @@ a suit within `PlayerNearSuitDist` (2 m) of you.
 
 ### the-buddy-sells-only-trash-boxes
 
-**Rule.** The buddy presses a sell button only when every `CanSell && Enabled` item in the zone is a
-`Trash_Box`, the player is outside the catch zone, the gate is fully open, and every buddy stands
-outside the zone. It presses with `Button.Interact(pilot)`, so the player is paid. Otherwise the
-boxes stay loaded. A run presses once per load; the rule is checked right before each press.
+**Rule.** The buddy presses a sell button only when every `CanSell && Enabled` item in the zone is
+permitted by `SellItems` (`TrashBoxes` by default), the player is outside the catch zone, the gate
+is fully open, and every buddy stands outside the zone. It presses with `Button.Interact(pilot)`,
+so the player is paid. Otherwise the items stay loaded. A run presses once per load; the rule is
+checked right before each press.
 
 **Why.** `SellStation.Sell` sells everything in the zone and kills a player standing inside. A body
 under the gate trips its `AntiCrasher` and the sale silently fails.

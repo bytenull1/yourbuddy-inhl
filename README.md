@@ -35,16 +35,36 @@ bit unnerving. Try it yourself.
 
 ## Installation
 
+YourBuddy requires **[NPC.Core 1.1.0 or newer](https://github.com/bytenull1/npc-core-inhl/releases)**
+(hard BepInEx dependency `com.bytenull1.npccore >= 1.1.0`). The NPC.Core release archive also
+includes the BepInEx 5 preloader patcher that configures `[Preloader.Entrypoint]` automatically.
+
 1. On public 0.9.0 Windows x64 (Mono), extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
-   (`BepInEx_win_x64_5.4.23.6.zip`) beside the game executable. On Linux or macOS,
-   use the matching BepInEx 5 archive and launch through `run_bepinex.sh` with
+   (`BepInEx_win_x64_5.4.23.6.zip`) into the game folder (beside `IsolatedInhale.exe`). On Linux or
+   macOS, use the matching BepInEx 5 archive and launch through `run_bepinex.sh` with
    `executable_name` set to the game's `.x86_64` file or `.app` folder.
-2. On Windows, before launching with mods, create `BepInEx/config/BepInEx.cfg`
-   with the block below, or edit the existing section.
-3. Install [NPC.Core 1.1.0 or newer](https://github.com/bytenull1/npc-core-inhl/releases)
-   by extracting `NPC.Core.dll` into `BepInEx/plugins/`.
-4. Extract `YourBuddy.dll` from the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
-   into the same `BepInEx/plugins/` folder and launch the game.
+2. Extract the [NPC.Core 1.1.0+ release archive](https://github.com/bytenull1/npc-core-inhl/releases)
+   into the game folder.
+3. Extract the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
+   into the same game folder and launch the game. No manual `BepInEx.cfg` edit is needed; existing
+   BepInEx settings are preserved on upgrades.
+
+### Package layout
+
+After extracting both NPC.Core and YourBuddy into the game folder:
+
+```text
+<game folder>/
+└── BepInEx/
+    ├── patchers/
+    │   └── INHL.EntrypointPatcher.dll   (from NPC.Core)
+    └── plugins/
+        ├── NPC.Core.dll                           (from NPC.Core)
+        └── YourBuddy.dll                          (from YourBuddy)
+```
+
+If you install DLLs manually without the preloader patcher, set `[Preloader.Entrypoint]` in
+`BepInEx/config/BepInEx.cfg` before launching:
 
 ```ini
 [Preloader.Entrypoint]
@@ -92,6 +112,11 @@ closes the window. Wording is matched loosely: "follow me" and "wait here" work 
 energy, buy cells when none are aboard, and a spending limit. All are off by default and saved with your game;
 every buddy shares them. A refill starts at 30% and stops at 80%. In the console: `buddy_order resources`. More in
 [resource duties](docs/resources.md).
+
+**Item rules.** In the window, **Items** opens a page of switches for `TidyItems` and `SellItems` (and a **Defaults**
+reset): toggle disposable trash, empty packaging, trash boxes, pipes, plant harvests and ores live without editing the
+config file. Useful supplies (uneaten food, seeds, non-empty fuel/O2/energy containers, medkits, repair kits, tools and
+suits) are always protected.
 
 **Doors.** The buddy only uses codes you gave it, and only on keypads whose own code matches; the window tells you straight away whether a code opens any door it knows about. Codes are saved with your game. It plans a route around doors it cannot open, and if there is no other way, it waits for you.
 
@@ -148,9 +173,11 @@ level, the bundled nav graph and the node editor keys belong to NPC.Core, in `co
 | `SuitFetch` | General | `true` | While docked, a buddy aboard fetches a space suit you left lying on the station and sets it down inside your ship's airlock, until two suits are yours or aboard. Needs `EvaSuit`. `buddy_order fetchsuit` starts a fetch now. |
 | `Snacks` | General | `true` | Now and then a buddy deciding for itself eats or drinks something nearby: from a container with food in it, or lying about. Never while you are hungry. `buddy_order snack` triggers one now. |
 | `SnackIntervalMinutes` | General | `13` | Roughly how many minutes pass between snacks (25% more or less each time) - tracks how often the player's own satiety needs topping up. |
-| `Tidying` | General | `true` | Now and then a buddy deciding for itself clears the rubbish: two to five pieces in a row, loose or out of a cupboard it closes again, into a trash can. `buddy_order tidy` starts a round now. |
+| `Tidying` | General | `true` | Now and then a buddy deciding for itself clears items allowed by `TidyItems`: two to five pieces in a row, loose or out of a cupboard it closes again, into a trash can. `buddy_order tidy` starts a round now. |
 | `TidyIntervalMinutes` | General | `5` | Roughly how many minutes pass between tidying rounds (25% more or less each time). |
-| `SellTrash` | General | `true` | When trash boxes have piled up and a sell station is in reach, the buddy carries every one it can to the station, loads them and presses the button once - the money is yours. It only presses when nothing else sellable is in there and nobody is standing inside. `buddy_order sell` starts a run now. |
+| `TidyItems` | General | `Trash, EmptyPackaging` | Comma-separated item categories Buddy may put into trash cans: `Trash`, `EmptyPackaging`, `Pipes` (or `None`). Pipes are opt-in. |
+| `SellTrash` | General | `true` | When items allowed by `SellItems` are nearby and a sell station is in reach, the buddy carries them to the station, loads them and presses the button once - the money is yours. It only presses when every sellable item in there is allowed by `SellItems` and nobody is standing inside. `buddy_order sell` starts a run now. |
+| `SellItems` | General | `TrashBoxes` | Comma-separated item categories Buddy may sell: `TrashBoxes`, `Trash`, `EmptyPackaging`, `Pipes`, `PlantHarvests`, `Ores` (or `None`). Plant harvests, ores, pipes and loose trash are opt-in. |
 | `ItemPlay` | General | `true` | Now and then, with nothing better to do, the buddy plays with something loose: carries it across the room, takes it into another room, or throws it about and fetches it back. One to three games in a row. `buddy_order play` starts a session now. |
 | `ItemPlayAnything` | General | `false` | What it may play with. Off: rubbish only. On: any loose object, your tools, food and cells included, which it will throw about like anything else. |
 | `ItemPlayIntervalMinutes` | General | `5` | Roughly how many minutes pass between play sessions (25% more or less each time). |

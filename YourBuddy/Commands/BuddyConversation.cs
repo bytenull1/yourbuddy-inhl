@@ -11,8 +11,11 @@ namespace YourBuddy
     internal sealed class BuddyConversation(BuddyBehaviour buddy) : INpcConversation, INpcCommandPage
     {
         private readonly ResourceDutyMenu resources = new();
+        private readonly ItemPolicyMenu items = new(
+            () => YourBuddyPlugin.ConfigTidyItems.Value, v => YourBuddyPlugin.ConfigTidyItems.Value = v,
+            () => YourBuddyPlugin.ConfigSellItems.Value, v => YourBuddyPlugin.ConfigSellItems.Value = v);
 
-        public bool KeepCommandsOpen => resources.KeepPage;
+        public bool KeepCommandsOpen => resources.KeepPage || items.KeepPage;
 
         public INpc Npc => buddy.Agent;
 
@@ -24,9 +27,28 @@ namespace YourBuddy
 
         public string Greeting => buddy.ConversationStatus;
 
-        public IReadOnlyList<string> Commands => resources.Commands(BuddyDialogCommands.NamesFor(buddy));
+        public IReadOnlyList<string> Commands
+        {
+            get
+            {
+                IReadOnlyList<string> normal = BuddyDialogCommands.NamesFor(buddy);
+                if (resources.Open) return resources.Commands(normal);
+                if (items.Open) return items.Commands(normal);
+                return items.Commands(resources.Commands(normal));
+            }
+        }
 
-        public string Answer(string text) => resources.Answer(text) ?? BuddyDialogCommands.Run(buddy, text);
+        public string Answer(string text)
+        {
+            string trimmed = text.Trim();
+            if (trimmed.Equals("resources", System.StringComparison.OrdinalIgnoreCase)) items.Reset();
+            else if (trimmed.Equals("items", System.StringComparison.OrdinalIgnoreCase)) resources.Reset();
+
+            return (resources.Open || trimmed.Equals("resources", System.StringComparison.OrdinalIgnoreCase)
+                       ? resources.Answer(text)
+                       : items.Answer(text))
+                   ?? BuddyDialogCommands.Run(buddy, text);
+        }
 
         /// <summary>
         /// While open, untargeted console commands mean this buddy, and it holds still facing you.
@@ -37,7 +59,11 @@ namespace YourBuddy
 
             if (open) BuddyManager.SetFocus(buddy);
             buddy.InDialog = open;
-            if (!open) resources.Reset();
+            if (!open)
+            {
+                resources.Reset();
+                items.Reset();
+            }
             if (open) buddy.OnTalkOpened();
         }
     }

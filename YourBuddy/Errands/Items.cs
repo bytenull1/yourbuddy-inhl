@@ -33,9 +33,9 @@ namespace YourBuddy
         /// Each interval is the configured one, this much either way at random.
         /// </summary>
         public const float IntervalJitter = 0.25f;
-        public const float ItemReachSeconds = 0.5f;
-        public const float ItemLiftSeconds = 0.5f;
-        public const float ItemAimSeconds = 0.4f;
+        public const float ItemReachSeconds = 0.18f;
+        public const float ItemLiftSeconds = 0.2f;
+        public const float ItemAimSeconds = 0.15f;
         /// <summary>
         /// How many of the nearest candidates a task picks between at random, instead of always the
         /// first. docs/items.md
@@ -140,24 +140,59 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// A wrapper, can, empty seed pack or broken loot box the game turned to trash, or a trash item.
-        /// Never something still useful. CanTrash alone is not trash, since first-aid kits have it. docs/items.md §1
+        /// Reads the game flags and consumable state of `item` into a pure value snapshot for ItemPolicy.
         /// </summary>
-        public static bool IsTrash(Grabbable item)
+        public static ItemFacts ReadFacts(Grabbable item)
         {
-            if (!item.CanTrash) return false;
+            bool hasFood = item.TryGetComponent(out Food food);
+            bool hasSeedPack = item.TryGetComponent(out SeedPack pack);
+            bool hasLootBox = item.TryGetComponent(out LootBox box);
+            bool hasResource = item.TryGetComponent(out ResourceContainer resource);
+            bool hasConsumable = item.TryGetComponent(out Consumable consumable);
+            bool hasCandle = item.TryGetComponent(out OxygenCandle candle);
 
-            if (item.Signature == "TRASH") return true;
-
-            if (item.TryGetComponent(out Food food) && food.Data is { usages: 0 }) return true;
-
-            if (item.TryGetComponent(out SeedPack pack) && pack.Seeds == 0) return true;
-
-            return item.TryGetComponent(out LootBox box) && box.Broken;
+            return new ItemFacts
+            {
+                Signature = item.Signature ?? string.Empty,
+                Name = item.gameObject.name,
+                CanTrash = item.CanTrash,
+                CanSell = item.CanSell,
+                HasFood = hasFood,
+                FoodUsages = hasFood && food.Data != null ? food.Data.usages : 0,
+                HasSeedPack = hasSeedPack,
+                Seeds = hasSeedPack && pack.Data != null ? pack.Seeds : 0,
+                HasLootBox = hasLootBox,
+                LootBoxBroken = hasLootBox && box.Broken,
+                HasResourceContainer = hasResource,
+                ResourceValue = hasResource && resource.Data != null ? resource.Value : 0,
+                HasConsumable = hasConsumable,
+                ConsumableCharges = hasConsumable && consumable.Data != null ? consumable.Data.value : 0,
+                HasOxygenCandle = hasCandle,
+                OxygenCandleActive = hasCandle && candle.Data != null && candle.Data.active,
+            };
         }
 
+        public static ItemCategory CategoryOf(Grabbable item) => ItemPolicy.Classify(ReadFacts(item));
+
         /// <summary>
-        /// What idle play may pick up. Trash, or any loose item with ItemPlayAnything. docs/items.md §5
+        /// Clearly disposable trash: literal trash or spent/empty packaging. docs/items.md §1
+        /// </summary>
+        public static bool IsTrash(Grabbable item) => ItemPolicy.IsDisposableTrash(ReadFacts(item));
+
+        /// <summary>
+        /// Whether Buddy is allowed to tidy `item` under the current TidyItems config. docs/items.md §3
+        /// </summary>
+        public static bool IsTidyTarget(Grabbable item) =>
+            ItemPolicy.CanTidy(ReadFacts(item), YourBuddyPlugin.ConfigTidyItems.Value);
+
+        /// <summary>
+        /// Whether Buddy is allowed to sell `item` under the current SellItems config. docs/items.md §4
+        /// </summary>
+        public static bool IsSellTarget(Grabbable item) =>
+            ItemPolicy.CanSell(ReadFacts(item), YourBuddyPlugin.ConfigSellItems.Value);
+
+        /// <summary>
+        /// What idle play may pick up. Disposable trash, or any loose item with ItemPlayAnything. docs/items.md §5
         /// </summary>
         public static bool IsPlaything(Grabbable item) =>
             YourBuddyPlugin.ConfigItemPlayAnything.Value || IsTrash(item);
