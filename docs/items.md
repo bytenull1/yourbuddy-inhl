@@ -32,8 +32,8 @@ spent `Consumable` packs at 0, spent `OxygenCandle`), compacted `TRASH_BOX` outp
 A partly drained `ResourceContainer`, uneaten food, non-empty seed pack, charged consumable or active
 oxygen candle is `Protected`, never `EmptyPackaging`.
 
-`TidyItems` defaults to `Trash, EmptyPackaging` (`Pipes` opt-in); `SellItems` defaults to
-`TrashBoxes` (`PlantHarvests`, `Ores`, `Pipes`, `Trash` and `EmptyPackaging` opt-in).
+`TidyItems` covers disposable items only (`Trash, EmptyPackaging` by default); `SellItems` covers
+`TrashBoxes` by default with `Pipes`, `PlantHarvests` and `Ores` opt-in.
 
 **Machines detect items by zone.** Sell stations use live overlap boxes. Machines with
 `ItemDetector` (such as the refill controller) keep a trigger list.
@@ -118,8 +118,8 @@ loads as many boxes as the zone takes and presses once, then loads again for the
 the station, the `Queue` to fetch, the `Loaded` list, its `Capacity` and the `Current` box; each leg is
 a `SellTask`.
 
-1. **Candidates.** Any item allowed by `SellItems` (`TrashBoxes` by default; `PlantHarvests`, `Ores`,
-   `Pipes`, `Trash` and `EmptyPackaging` opt-in) with `CanSell`, not in hands,
+1. **Candidates.** Any item allowed by `SellItems` (`TrashBoxes` by default; `Pipes`, `PlantHarvests`
+   and `Ores` opt-in) with `CanSell`, not in hands,
    within `SellSearchRadius` flat, reachable, on the buddy's vessel, not in a container or other
    machine. An eligible item **already in a sell station** counts too - it just needs the button.
    "Already in" (`SellStationParts.HasBox`) means listed by the station's live sale scan **or**

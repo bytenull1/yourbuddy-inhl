@@ -133,8 +133,7 @@ namespace YourBuddy
             ConfigTidyIntervalMinutes = Config.Bind("General", "TidyIntervalMinutes", 5f,
                 "Roughly how many minutes pass between tidying rounds (each time 25% more or less at random; at least 1).");
             ConfigTidyItems = Config.Bind("General", "TidyItems", TidyItemFilter.Default,
-                "Which item categories Buddy may put into trash cans. Defaults to clearly disposable items (Trash, EmptyPackaging). " +
-                "Pipes are opt-in.");
+                "Which disposable item categories Buddy may put into trash cans (Trash, EmptyPackaging, or None).");
             ConfigSellTrash = Config.Bind("General", "SellTrash", true,
                 "When items allowed by SellItems are nearby and a sell station is within reach, the buddy carries them " +
                 "there, loads them and presses the button; the money is yours. It only presses when every sellable item " +
@@ -142,7 +141,7 @@ namespace YourBuddy
                 "'buddy_order sell' triggers it now.");
             ConfigSellItems = Config.Bind("General", "SellItems", SellItemFilter.Default,
                 "Which item categories Buddy may carry to a sell station and sell. Defaults to compacted trash boxes (TrashBoxes). " +
-                "Trash, EmptyPackaging, Pipes, PlantHarvests and Ores are opt-in.");
+                "Pipes, PlantHarvests and Ores are opt-in.");
             ConfigHideInClosets = Config.Bind("General", "HideInClosets", true,
                 "When the buddy flees the Breathless and a closet or locker is within 8m, it hides inside instead of " +
                 "running across the ship: it opens the doors, gets in, closes them, and comes out once it is calm again " +

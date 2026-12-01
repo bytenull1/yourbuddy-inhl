@@ -6,7 +6,7 @@ namespace YourBuddy
 {
     /// <summary>
     /// Categories the player may allow Buddy to clear into trash cans.
-    /// Defaults to clearly disposable items only; pipes are opt-in.
+    /// Defaults to clearly disposable items only.
     /// </summary>
     [Flags]
     public enum TidyItemFilter
@@ -14,24 +14,21 @@ namespace YourBuddy
         None = 0,
         Trash = 1 << 0,
         EmptyPackaging = 1 << 1,
-        Pipes = 1 << 2,
         Default = Trash | EmptyPackaging,
     }
 
     /// <summary>
     /// Categories the player may allow Buddy to carry to a sell station and sell.
-    /// Defaults to compacted trash boxes only; harvests, ores, pipes and loose trash are opt-in.
+    /// Defaults to compacted trash boxes only; pipes, harvests and ores are opt-in.
     /// </summary>
     [Flags]
     public enum SellItemFilter
     {
         None = 0,
         TrashBoxes = 1 << 0,
-        Trash = 1 << 1,
-        EmptyPackaging = 1 << 2,
-        Pipes = 1 << 3,
-        PlantHarvests = 1 << 4,
-        Ores = 1 << 5,
+        Pipes = 1 << 1,
+        PlantHarvests = 1 << 2,
+        Ores = 1 << 3,
         Default = TrashBoxes,
     }
 
@@ -148,7 +145,6 @@ namespace YourBuddy
             {
                 ItemCategory.Trash => (filter & TidyItemFilter.Trash) != 0,
                 ItemCategory.EmptyPackaging => (filter & TidyItemFilter.EmptyPackaging) != 0,
-                ItemCategory.Pipe => (filter & TidyItemFilter.Pipes) != 0,
                 _ => false,
             };
         }
@@ -160,8 +156,6 @@ namespace YourBuddy
             return Classify(item) switch
             {
                 ItemCategory.TrashBox => (filter & SellItemFilter.TrashBoxes) != 0,
-                ItemCategory.Trash => (filter & SellItemFilter.Trash) != 0,
-                ItemCategory.EmptyPackaging => (filter & SellItemFilter.EmptyPackaging) != 0,
                 ItemCategory.Pipe => (filter & SellItemFilter.Pipes) != 0,
                 ItemCategory.PlantHarvest => (filter & SellItemFilter.PlantHarvests) != 0,
                 ItemCategory.Ore => (filter & SellItemFilter.Ores) != 0,

@@ -15,14 +15,11 @@ namespace YourBuddy
         [
             ("Tidy Trash", TidyItemFilter.Trash),
             ("Tidy Packaging", TidyItemFilter.EmptyPackaging),
-            ("Tidy Pipes", TidyItemFilter.Pipes),
         ];
 
         private static readonly (string Label, SellItemFilter Flag)[] SellRows =
         [
             ("Sell Trash boxes", SellItemFilter.TrashBoxes),
-            ("Sell Trash", SellItemFilter.Trash),
-            ("Sell Packaging", SellItemFilter.EmptyPackaging),
             ("Sell Pipes", SellItemFilter.Pipes),
             ("Sell Harvests", SellItemFilter.PlantHarvests),
             ("Sell Ores", SellItemFilter.Ores),
