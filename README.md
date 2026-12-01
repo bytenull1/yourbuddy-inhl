@@ -38,8 +38,7 @@ bit unnerving. Try it yourself.
 1. Extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
    (`BepInEx_win_x64_5.4.23.6.zip` on Windows x64, or the matching archive on Linux/macOS) into the game folder.
 2. Extract the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
-   into the same game folder and launch the game. No manual `BepInEx.cfg` edit is needed; existing
-   BepInEx settings are preserved on upgrades.
+   into the same game folder and launch the game.
 
 The release archive bundles `YourBuddy.dll` together with `NPC.Core.dll` and `INHL.EntrypointPatcher.dll`
 from [NPC.Core](https://github.com/bytenull1/npc-core-inhl) (`com.bytenull1.npccore >= 1.1.0`):
