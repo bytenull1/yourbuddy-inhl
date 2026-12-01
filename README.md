@@ -35,42 +35,23 @@ bit unnerving. Try it yourself.
 
 ## Installation
 
-YourBuddy requires **[NPC.Core 1.1.0 or newer](https://github.com/bytenull1/npc-core-inhl/releases)**
-(hard BepInEx dependency `com.bytenull1.npccore >= 1.1.0`). The NPC.Core release archive also
-includes the BepInEx 5 preloader patcher that configures `[Preloader.Entrypoint]` automatically.
-
-1. On public 0.9.0 Windows x64 (Mono), extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
-   (`BepInEx_win_x64_5.4.23.6.zip`) into the game folder (beside `IsolatedInhale.exe`). On Linux or
-   macOS, use the matching BepInEx 5 archive and launch through `run_bepinex.sh` with
-   `executable_name` set to the game's `.x86_64` file or `.app` folder.
-2. Extract the [NPC.Core 1.1.0+ release archive](https://github.com/bytenull1/npc-core-inhl/releases)
-   into the game folder.
-3. Extract the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
+1. Extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
+   (`BepInEx_win_x64_5.4.23.6.zip` on Windows x64, or the matching archive on Linux/macOS) into the game folder.
+2. Extract the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
    into the same game folder and launch the game. No manual `BepInEx.cfg` edit is needed; existing
    BepInEx settings are preserved on upgrades.
 
-### Package layout
-
-After extracting both NPC.Core and YourBuddy into the game folder:
+The release archive bundles `YourBuddy.dll` together with `NPC.Core.dll` and `INHL.EntrypointPatcher.dll`
+from [NPC.Core](https://github.com/bytenull1/npc-core-inhl) (`com.bytenull1.npccore >= 1.1.0`):
 
 ```text
 <game folder>/
 └── BepInEx/
     ├── patchers/
-    │   └── INHL.EntrypointPatcher.dll   (from NPC.Core)
+    │   └── INHL.EntrypointPatcher.dll
     └── plugins/
-        ├── NPC.Core.dll                           (from NPC.Core)
-        └── YourBuddy.dll                          (from YourBuddy)
-```
-
-If you install DLLs manually without the preloader patcher, set `[Preloader.Entrypoint]` in
-`BepInEx/config/BepInEx.cfg` before launching:
-
-```ini
-[Preloader.Entrypoint]
-Assembly = Assembly-CSharp.dll
-Type = SceneLoader
-Method = Awake
+        ├── NPC.Core.dll
+        └── YourBuddy.dll
 ```
 
 > To see the log while playing, set `Enabled = true` under `[Logging.Console]` in `BepInEx/config/BepInEx.cfg`.
