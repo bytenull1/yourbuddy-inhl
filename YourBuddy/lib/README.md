@@ -1,12 +1,11 @@
 # Reference assemblies
 
-Put the DLLs the project compiles against here. They are **not** redistributed with the
-mod (`*.dll` in this folder is gitignored) - copy them out of your own game install.
+Copy the DLLs below from the Isolated Inhale Mono installation you are targeting into this
+`lib/` directory. Git ignores these DLLs. The project uses them only for compilation.
 
-The project references are compile-only and are never copied to the output. Use the assemblies
-from Isolated Inhale 0.9.0 public Mono (Unity 6000.6). To build directly against the installed game, set
-the `GameManagedDir` environment variable to the absolute path of the game's `IsolatedInhale_Data/Managed`
-before running `dotnet build`. The BepInEx references still come from `lib/`.
+To use the installed game assemblies directly, set the `GameManagedDir` environment variable
+to the game's `Managed/` directory before running `dotnet build`. Keep the BepInEx references
+in `lib/`.
 
 From `BepInEx/core/`:
 
@@ -18,7 +17,7 @@ checked out beside this repository (`../npc-core-inhl`, which the project then b
 
 - `NPC.Core.dll`
 
-From `IsolatedInhale_Data/Managed/` on Windows:
+From the game data directory’s `Managed/` folder:
 
 - `Assembly-CSharp.dll`
 - `Newtonsoft.Json.dll`

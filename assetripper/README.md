@@ -11,13 +11,13 @@ here except this file is gitignored. What each export answers: [docs/game-source
 
 ## Generating it
 
-1. Open `<game folder>/Isolated Inhale_Data` in AssetRipper.
+1. Open the [game data directory](../docs/game-sources.md#the-scene-unityscenepy) in AssetRipper.
 2. Export as a Unity project into `assetripper/unity/`.
 3. Export primary content into `assetripper/primary/`.
 4. Run `python tools/cleanexports.py --apply`.
 
-The cleanup deletes what the exports duplicate (about 160 MB): the copies of the game's
-DLLs, both exports' decompiled scripts and the primary export's shader dumps. It keeps the
+The cleanup removes duplicate game DLLs, both exports' decompiled scripts and the primary
+export's shader dumps. It keeps the
 `.cs.meta` files, which carry the script GUIDs the scene references. It also moves an old
 `assetripper_unity/` or `assetripper_primary/` folder, or an export dropped straight into
 `assetripper/`, into this layout. Without `--apply` it only prints what it would do.
@@ -46,39 +46,37 @@ Open the `primary/` `.glb` files in Blockbench with the glTF Importer plugin
   - {fileID: 89168}
 ```
 
-- Scenes: `unity/ExportedProject/Assets/Scenes/GameScene.unity` (the `level1` scene,
-  ~69 MB) and `MainMenu.unity`. Also: prefabs (`Assets/GameObject`), ScriptableObject data
+- Scenes include `unity/ExportedProject/Assets/Scenes/GameScene.unity` (the `level1` scene)
+  and `MainMenu.unity`. The export also includes prefabs (`Assets/GameObject`), ScriptableObject data
   (`Assets/MonoBehaviour`), materials, `ProjectSettings/` (tags, layers, physics).
 - `{fileID: N}` is another object in the same file: search for `--- !u!<classID> &N`.
 - A `guid` points at an asset; `grep -rl <guid> --include=*.meta assetripper/unity` names it.
   Script GUIDs resolve to `Assets/Scripts/Assembly-CSharp/<Class>.cs.meta`; read the class
   itself in [`decompiled/`](../decompiled/README.md).
 
-## Build 6 Mono (Unity 6000.6.5f1)
+## UnityPy exports
 
-Run the export tool from the YourBuddy checkout. Install the decoder with
-`python -m pip install UnityPy==1.25.3`. Write all outputs under the ignored, versioned
-`assetripper/0.9.0_v6/` tree. The folder retains its historical name so existing exports
-and tools keep their paths.
+Run these commands from the YourBuddy checkout. Install the decoder with
+`python -m pip install UnityPy==1.25.3`. Replace `<game-data>` with the Unity data directory
+for the game you are inspecting and choose an output folder under the ignored `assetripper/`
+directory. Use separate output folders when comparing builds.
 
 | Asset | Tool | Output |
 | --- | --- | --- |
-| Scene paths, attached scripts and local references | `tools/unityscene.py` | Terminal |
-| Texture2D data and the English TextAsset | `tools/export_unity_assets.py images` | `UnityPy/*.png` and `UnityPy/English.json` |
-| Static meshes with a MeshRenderer | `tools/export_unity_assets.py model` | `UnityPy/models/<name>/` with OBJ, MTL and any base-color PNGs |
-| Individual serialized records and field inspection | UABEA or UABEANext | Tool-specific folder beside `UnityPy/` |
-| Older supported builds, full Unity project or primary content | AssetRipper | See the legacy layout above |
+| Scene hierarchy, attached scripts and references | `tools/unityscene.py` | Terminal |
+| Textures and the English text table | `tools/export_unity_assets.py images` | PNG files and `English.json` |
+| Static meshes with a MeshRenderer | `tools/export_unity_assets.py model` | OBJ, MTL and any base-color PNGs |
+| Individual serialized records and field inspection | UABEA or UABEANext | Tool-specific |
 
 ```powershell
-python tools/export_unity_assets.py images "<game>/Isolated Inhale_Data" assetripper/0.9.0_v6/UnityPy
-python tools/export_unity_assets.py model "<game>/Isolated Inhale_Data/level1" 4555 assetripper/0.9.0_v6/UnityPy/models/LampWhite
+python tools/export_unity_assets.py images "<game-data>" assetripper/unitypy
+python tools/export_unity_assets.py model "<game-data>/level1" "<game-object-path-id>" "assetripper/unitypy/models/<name>"
 ```
 
-The model command takes a GameObject path ID within the named serialized file. Import
+Use the GameObject path ID from the serialized file you pass to the model command. Import
 the OBJ in Blender with Y up and scale 1. Keep the MTL and PNG beside it. The OBJ stores
-mesh-local geometry and material slots. Scene transforms, rigging, and Unity shader
-properties beyond base color and its texture need a separate workflow.
+mesh-local geometry and material slots. Scene transforms, rigging and shader properties
+beyond base color and its texture require a separate export.
 
-Keep `unityscene.py` as the hierarchy and reference reader. Update both copies together
-if a Unity release changes the serialized layouts it reads. `cleanexports.py` handles the
-legacy AssetRipper layout. It leaves versioned UnityPy outputs in place.
+Keep the YourBuddy and NPC.Core copies of `unityscene.py` in sync when updating the reader.
+`cleanexports.py` handles AssetRipper’s export layout and leaves UnityPy output folders in place.
