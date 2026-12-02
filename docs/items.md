@@ -247,7 +247,10 @@ offer.
      1.6 m/s. The direction is the clearest of eight flat ones (a sphere of the item's size swept
      2.5 m; a machine along the way counts as blocked), **never within 35° of the player** within
      8 m. Buddy rechecks the launch position and the space from its body to its hands after turning.
-     If the throw is obstructed, it sets the item down at a clear point instead. Then watch 2 s.
+     If the launch origin is obstructed, Buddy tries turning once. If it is still blocked,
+     he ends the bout. He puts the item on clear floor beside him or lets go in place
+     if there is no clear floor.
+     After a successful throw he watches for 2 s.
 
      **What it throws, it fetches.** A game has 1–3 throws. After each, the buddy walks to where the
      item landed (up to `PlayFetchRadius`, 12 m) and picks it up; after the last it puts it down

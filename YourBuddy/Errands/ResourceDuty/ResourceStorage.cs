@@ -8,7 +8,7 @@ namespace YourBuddy
     using NavGraph = global::NPC.Core.Navigation.NavGraph;
 
     // Storage follows active room-anchored nodes, not a fixed ship layout. docs/resources.md
-    internal static class ResourceStorage
+    internal static partial class ResourceStorage
     {
         private static readonly Collider[] Overlaps = new Collider[96];
         private static readonly RaycastHit[] Hits = new RaycastHit[32];

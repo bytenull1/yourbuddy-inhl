@@ -295,7 +295,7 @@ namespace YourBuddy
         internal static Shop[] Shops() => NPC.Core.SceneScan.ThisFrame<Shop>();
         internal static List<ResourceContainer> Cells() => [.. NPC.Core.SceneScan.ThisFrame<ResourceContainer>()];
     }
-    internal static class ResourceStorage
+    internal static partial class ResourceStorage
     {
         internal static string LastBlocker = "blocked";
         internal static Vector3 Clearance(Vector3 size) => size;

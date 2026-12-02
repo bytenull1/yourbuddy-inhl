@@ -472,7 +472,7 @@ public sealed class Checks(ITestOutputHelper output)
             "a cell moved a metre since planning is not picked up");
 
         // Purchases: a due refill with no cell anywhere buys one at x 0's shop for 750.
-        (ResourceErrand Job, IErrandBody Body, Shop Shop) Shopping(bool spare = false)
+        (ResourceErrand Job, IErrandBody Body, Shop Shop) Shopping(bool spare = false, bool planLoader = false)
         {
             Calm();
             if (spare)
@@ -496,6 +496,7 @@ public sealed class Checks(ITestOutputHelper output)
             ResourceDuty.Settings.Buying = true;
             ResourceDuty.Settings.Budget = 1500;
             IErrandBody walker = new();
+            if (planLoader) walker.NearAt = leg => leg.Name != "ship loader";
             ResourceErrand run = new(walker);
             Check(run.TryStart(out _) && walker.Leg?.Name == "resource shop", "setup: the run walks to the shop");
             return (run, walker, shop);
@@ -555,6 +556,71 @@ public sealed class Checks(ITestOutputHelper output)
         Check(Pilot().CashSystem.Cash == 250 && waitingShop.Body.Plans == 1 && waitingShop.Body.Leg?.Name == "resource shop",
             "the shop resumes its own footprint check and buys once without reopening the loose-cell search");
         waitingShop.Job.Cancel("check done");
+
+        var vanishedSupply = Shopping(spare: true);
+        Grabbable largerProduct = (vanishedSupply.Shop.Items ?? throw new InvalidOperationException("no shop stock"))[0];
+        NpcHands.Measured[largerProduct.gameObject] = new Bounds { extents = Vector3.one * .4f, size = Vector3.one * .8f };
+        SceneScan.Snapshot<ResourceContainer>.Items = [blockedCell];
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(vanishedSupply.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && vanishedSupply.Body.Leg?.Name == "resource shop",
+            "waiting for an unfinished loose-cell footprint does not spend");
+        SceneScan.Snapshot<ResourceContainer>.Items = [];
+        ResourceStorage.Probes = 2;
+        Time.frameCount++;
+        Step(vanishedSupply.Body);
+        Check(Pilot().CashSystem.Cash == 250, "a vanished loose cell does not hold up the shop product's storage probe");
+        vanishedSupply.Job.Cancel("check done");
+
+        var revokedWhileProbing = Shopping(spare: true);
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(revokedWhileProbing.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && revokedWhileProbing.Body.Leg?.Name == "resource shop",
+            "the shop product's pending storage probe leaves the purchase unpaid");
+        ResourceDuty.Settings.Budget = 749;
+        ResourceStorage.Probes = int.MaxValue;
+        Time.frameCount++;
+        Step(revokedWhileProbing.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && ResourceDuty.Owner == null,
+            "reducing the allowance during the probe prevents payment");
+
+        var occupiedAtShop = Shopping();
+        loader.Current = new ResourceContainer { Type = ResourceType.Energy, transform = new() };
+        loader.Loading = true;
+        Step(occupiedAtShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && ResourceDuty.Owner == null &&
+            ResourceDuty.Status.Contains("no clear storage route"), "an occupied loader and no storage prevent payment");
+
+        var routeLostAtShop = Shopping(planLoader: true);
+        routeLostAtShop.Body.FailAt = leg => leg.Name == "ship loader" ? "door shut" : null;
+        Time.frameCount++;
+        Step(routeLostAtShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && ResourceDuty.Owner == null,
+            "losing a previously planned loader route prevents payment even at the same origin");
+
+        var fallbackStorage = Shopping();
+        ship.OxygenManager.Value = 100;
+        BoxCollider fallbackFloor = new() { transform = new() };
+        ResourceStorage.Spots = [new(3, 0, 0)];
+        ResourceStorage.Floor = _ => fallbackFloor;
+        ResourceStorage.IsClear = true;
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(fallbackStorage.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && fallbackStorage.Body.Leg?.Name == "resource shop",
+            "a refill that is no longer due waits for the spare storage probe");
+        ResourceStorage.Probes = 1;
+        Time.frameCount++;
+        Step(fallbackStorage.Body);
+        Check(Pilot().CashSystem.Cash == 250, "a clear storage fallback allows the purchase");
+        ResourceStorage.Probes = int.MaxValue;
+        Time.frameCount++;
+        Step(fallbackStorage.Body);
+        Step(fallbackStorage.Body);
+        Check(fallbackStorage.Body.Leg?.Name == "ship storage", "the purchased spare goes to storage instead of the loader");
+        fallbackStorage.Job.Cancel("check done");
 
         var front = Shopping();
         Check(front.Body.Leg?.StandAllowed(new(0, 0, 1)) == true && front.Body.Leg?.StandAllowed(new(.6f, 0, 1)) == true,

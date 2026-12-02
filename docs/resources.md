@@ -26,8 +26,10 @@ Buddy buys from in front of the shop: he walks up to its outlet and does not sta
 or back, where he would run into the machine.
 If the supply or storage check takes several frames, Buddy keeps his place at the shop.
 He finishes checking for loose cells before continuing the storage check for the shop product.
-When a refill is due, the cell it recovers or buys goes straight into the loader; otherwise
-it is stored aboard as a spare.
+If a loose cell disappears during that check, Buddy starts checking the replacement's footprint.
+Before paying for a refill, Buddy rechecks that the loader can use the cell and that he has
+a route to it. If either check fails, he needs a clear, reachable storage spot aboard before
+he pays for the cell as a spare.
 A run brings back one cell. Every purchase must fit both the remaining allowance and the
 player's cash. Spending reduces the allowance; toggling Buying does not replenish it.
 

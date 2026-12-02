@@ -160,6 +160,7 @@ namespace YourBuddy
             /// </summary>
             public Vector3 ThrowDir;
             public float ThrowAfter;
+            public bool RetriedThrow;
             /// <summary>
             /// The game that ended, while Approach goes on choosing the session's next one.
             /// </summary>
@@ -606,6 +607,7 @@ namespace YourBuddy
             task.Phase = PlayPhase.Aim;
             task.ThrowAfter = Time.time + lift;
             task.PhaseUntil = task.ThrowAfter + PlayAimSeconds;
+            task.RetriedThrow = false;
         }
 
         /// <summary>
@@ -624,9 +626,20 @@ namespace YourBuddy
             {
                 if (LaunchOverlap(origin, half))
                 {
-                    task.ThrowDir = ThrowDirection();
-                    task.ThrowAfter = Time.time + PlayAimSeconds;
-                    task.PhaseUntil = task.ThrowAfter;
+                    if (!task.RetriedThrow)
+                    {
+                        task.RetriedThrow = true;
+                        task.ThrowDir = ThrowDirection();
+                        task.ThrowAfter = Time.time + PlayAimSeconds;
+                        task.PhaseUntil = task.ThrowAfter;
+                        return;
+                    }
+
+                    if (ResourceStorage.TryLocalDrop(Body.FloorUnderBuddy(), half, task.Item.transform, out Vector3 point))
+                        Body.Hands.PutDown(point, Vector3.zero);
+                    else
+                        Body.Hands.Release();
+                    Leave($"'{task.ItemLabel}'", "the throw is still obstructed after turning");
                     return;
                 }
 

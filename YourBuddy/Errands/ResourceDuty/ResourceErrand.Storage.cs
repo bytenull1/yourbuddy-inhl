@@ -34,6 +34,7 @@ namespace YourBuddy
             internal readonly List<Vector3> Rejected = [];
             internal string? Failure { get; private set; }
             internal bool Pending { get; private set; }
+            internal Grabbable? PendingProspective { get; private set; }
 
             internal void Reset()
             {
@@ -41,6 +42,7 @@ namespace YourBuddy
                 Rejected.Clear();
                 Failure = null;
                 Pending = false;
+                PendingProspective = null;
                 ResetChoice();
             }
 
@@ -62,6 +64,7 @@ namespace YourBuddy
             {
                 StorageResult result = Search(walk, prospective);
                 Pending = result == StorageResult.Pending;
+                PendingProspective = Pending ? prospective : null;
                 return result;
             }
 
@@ -75,11 +78,11 @@ namespace YourBuddy
                     size = bounds.extents;
                 Vector3 want = ResourceStorage.Clearance(size);
                 bool resized = (want - half).sqrMagnitude > .0001f;
-                // Finish a pending footprint before considering a differently sized shop product.
-                if (Pending && resized && Time.time < refreshAt) return StorageResult.Pending;
+                // A vanished candidate cannot finish its check. Restart for its replacement.
+                bool replaced = Pending && PendingProspective != prospective;
                 // A walk's choice waiting for its re-check is no answer to a prospective check.
                 if (!walk && stage != Stage.Scanning) ResetChoice();
-                if (points.Count == 0 || resized || Time.time >= refreshAt)
+                if (points.Count == 0 || resized || replaced || Time.time >= refreshAt)
                 {
                     ResourceStorage.Candidates(loader.transform.position, points);
                     cursor = 0;
