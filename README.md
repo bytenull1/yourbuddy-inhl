@@ -2,8 +2,8 @@
 
 A BepInEx 5 plugin that adds a player-like NPC companion to Isolated Inhale 0.9.0 (Mono).
 
-It was primarily created as a fun alternative to multiplayer, as the game's creator has
-no plans to add it anytime soon.
+This mod was originally created as an alternative to multiplayer, but whether it appears sooner or later,
+I think people will still be interested in playing with a bot sometimes.
 
 In theory it should make you less anxious. In practice, after a long time alone, someone always nearby is a
 bit unnerving. Try it yourself.
@@ -35,16 +35,16 @@ bit unnerving. Try it yourself.
 
 ## Installation
 
-1. Extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
-   (`BepInEx_win_x64_5.4.23.6.zip` on Windows x64, or the matching archive on Linux/macOS) into the game folder.
-2. Extract the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
-   into the same game folder.
-3. On Windows, launch the game normally. On Linux and macOS, set `executable_name` in
-   `run_bepinex.sh` to the game's `.x86_64` executable or `.app` bundle name. From the game folder,
-   run `chmod u+x run_bepinex.sh` once, then start the game with `./run_bepinex.sh`.
+1. Extract the matching [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/) archive into the game folder:
+   - **Windows x64:** `BepInEx_win_x64_5.4.23.6.zip` beside `IsolatedInhale.exe`;
+   - **Linux/macOS:** `BepInEx_linux_x64_5.4.23.6.zip` or `BepInEx_macos_universal_5.4.23.6.zip`, launch the game through `run_bepinex.sh`, setting `executable_name` to the `.x86_64` file or the `.app` folder.
+2. Extract the [YourBuddy](https://github.com/bytenull1/yourbuddy-inhl/releases)
+   directly into the same game folder.
+3. Launch the game.
 
-The release archive bundles `YourBuddy.dll` together with `NPC.Core.dll` and `INHL.EntrypointPatcher.dll`
-from [NPC.Core](https://github.com/bytenull1/npc-core-inhl) (`com.bytenull1.npccore >= 1.1.0`):
+> To see the log while playing, set `Enabled = true` under `[Logging.Console]` in `BepInEx/config/BepInEx.cfg`.
+
+### Package layout
 
 ```text
 <game folder>/
@@ -56,7 +56,15 @@ from [NPC.Core](https://github.com/bytenull1/npc-core-inhl) (`com.bytenull1.npcc
         └── YourBuddy.dll
 ```
 
-> To see the log while playing, set `Enabled = true` under `[Logging.Console]` in `BepInEx/config/BepInEx.cfg`.
+If you install DLLs manually without the preloader patcher, set `[Preloader.Entrypoint]` in
+`BepInEx/config/BepInEx.cfg` before launching:
+
+```ini
+[Preloader.Entrypoint]
+Assembly = Assembly-CSharp.dll
+Type = SceneLoader
+Method = Awake
+```
 
 ---
 
