@@ -104,11 +104,11 @@ you does not stop it. No code is learned, and `Locked` doors still stop it.
 Every kind happens once in a save. Every spoken line, fake order and wrong name is used once per save
 too; with a pool used up, `Move` and `BehindYou` stay silent.
 
-`AnomalyMemory` holds both lists. They go into the `.buddy` sidecar with every save, and a load reads
-them back; a new game, or a save without a sidecar, starts clean. A kind nobody saw, that left
-nothing behind, is forgotten when it ends and may come again: a flicker you never looked at. `Meat`, `Pipe` and `Move` always count, for the meat, the pipe and the buddy are
-where they were left. `buddy_anomaly <kind>` plays a kind whatever the memory says; `buddy_anomaly forget`
-clears it.
+`AnomalyMemory` holds both lists. They go into the `.buddy` sidecar with every save. On load, an older
+`UnderTheSuit` entry counts as `Skinless`. A new game or a save without a sidecar starts clean.
+An unseen anomaly that leaves nothing behind, such as a flicker you never looked at, may happen again.
+`Meat`, `Pipe` and `Move` always count, for the meat, the pipe and the buddy are where they were left.
+`buddy_anomaly <kind>` plays a kind whatever the memory says. `buddy_anomaly forget` clears the memory.
 
 ### Vanish
 

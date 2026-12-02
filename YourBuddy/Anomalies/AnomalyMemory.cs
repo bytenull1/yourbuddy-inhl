@@ -53,7 +53,13 @@ namespace YourBuddy
         {
             Happened.Clear();
             Said.Clear();
-            if (data?.AnomaliesHappened != null) Happened.UnionWith(data.AnomaliesHappened);
+            if (data?.AnomaliesHappened is { } happened)
+            {
+                foreach (string name in happened)
+                {
+                    Happened.Add(name == "UnderTheSuit" ? nameof(AnomalyKind.Skinless) : name);
+                }
+            }
             if (data?.LinesSaid != null) Said.UnionWith(data.LinesSaid);
         }
 

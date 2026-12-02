@@ -27,8 +27,8 @@ bit unnerving. Try it yourself.
   friend you woke up with. What it does, and when, is left for you to find out. Nothing it does happens twice
   in a save. Harmless difficulty has none; Normal and Expert grow darker as the story goes on.
 - **Mortal.** Deadly air or the Breathless can kill it; the body is a ragdoll you can carry.
-- **Navigation** on a bundled station graph, with doors, stairs and an in-game node editor.
-  On editor-built ships the buddy uses local movement and ship node editing is disabled.
+- **Navigation** on generated ship waypoints and bundled station graphs, with doors and stairs.
+  The in-game node editor lets you edit station graphs.
 - **Saves** go to a `.buddy` file next to your save, so removing the mod leaves the save untouched.
 
 ---
@@ -38,7 +38,10 @@ bit unnerving. Try it yourself.
 1. Extract [BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)
    (`BepInEx_win_x64_5.4.23.6.zip` on Windows x64, or the matching archive on Linux/macOS) into the game folder.
 2. Extract the [YourBuddy release archive](https://github.com/bytenull1/yourbuddy-inhl/releases)
-   into the same game folder and launch the game.
+   into the same game folder.
+3. On Windows, launch the game normally. On Linux and macOS, set `executable_name` in
+   `run_bepinex.sh` to the game's `.x86_64` executable or `.app` bundle name. From the game folder,
+   run `chmod u+x run_bepinex.sh` once, then start the game with `./run_bepinex.sh`.
 
 The release archive bundles `YourBuddy.dll` together with `NPC.Core.dll` and `INHL.EntrypointPatcher.dll`
 from [NPC.Core](https://github.com/bytenull1/npc-core-inhl) (`com.bytenull1.npccore >= 1.1.0`):
