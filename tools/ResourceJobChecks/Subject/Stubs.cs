@@ -214,7 +214,7 @@ namespace YourBuddy
         public virtual void End() { }
         public virtual bool Holds(Transform t) => t == Own;
     }
-    internal class SkipList { public static HashSet<Transform> Skipped = []; public void Prune() { } public bool Has(Transform t) => Skipped.Contains(t); }
+    internal class SkipList { public static HashSet<Transform> Skipped = []; public void Prune() { } public bool Has(Transform t) => Skipped.Contains(t); public void Skip(Transform t, float duration) => Skipped.Add(t); }
     internal abstract class Errand(IErrandBody body)
     {
         protected IErrandBody Body = body;
@@ -235,12 +235,16 @@ namespace YourBuddy
         protected virtual string? WhyIdle => null;
         protected bool MayPlanNow => !Body.PlannedThisFrame;
         protected enum SetOffResult { InReach, Walking, NoPlan, NoPlansLeft, Later }
-        protected SetOffResult SetOff<T>(T leg, Action<T, NavPath?> begin, ref int plans, int max, ref string? failure, bool onePlanPerFrame = false) where T: ErrandLeg
+        protected SetOffResult SetOff<T>(T leg, Action<T, NavPath?> begin, ref int plans, int max, ref string? failure, bool onePlanPerFrame = false, bool skipOnFailure = true) where T: ErrandLeg
         {
             if (Body.InReach(leg)) { begin(leg, null); return SetOffResult.InReach; }
             if (onePlanPerFrame && !MayPlanNow) return SetOffResult.Later;
             failure = Body.PlanReach(leg, out NavPath plan);
-            if (failure != null) return SetOffResult.NoPlan;
+            if (failure != null)
+            {
+                if (skipOnFailure) Skips.Skip(leg.Own, SkipSeconds);
+                return SetOffResult.NoPlan;
+            }
             begin(leg, plan);
             return SetOffResult.Walking;
         }

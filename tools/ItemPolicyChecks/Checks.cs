@@ -133,40 +133,25 @@ public sealed class Checks
     {
         Assert.Equal(
             ItemReleaseMode.QuickFloorDrop,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Trash, ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: true));
-        Assert.Equal(
-            ItemReleaseMode.QuickFloorDrop,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.EmptyPackaging, ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: true));
+            ItemPolicy.ChooseReleaseMode(ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: true));
 
         // Near a machine or without confirmed clear floor falls back to careful lower.
         Assert.Equal(
             ItemReleaseMode.CarefulLower,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Trash, ItemReleaseContext.PlayFloor, nearMachine: true, floorClear: true));
+            ItemPolicy.ChooseReleaseMode(ItemReleaseContext.PlayFloor, nearMachine: true, floorClear: true));
         Assert.Equal(
             ItemReleaseMode.CarefulLower,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Trash, ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: false));
+            ItemPolicy.ChooseReleaseMode(ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: false));
 
-        // Non-trash items (under ItemPlayAnything) stay carefully lowered.
-        Assert.Equal(
-            ItemReleaseMode.CarefulLower,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Pipe, ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: true));
-        Assert.Equal(
-            ItemReleaseMode.CarefulLower,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.PlantHarvest, ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: true));
-        Assert.Equal(
-            ItemReleaseMode.CarefulLower,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Protected, ItemReleaseContext.PlayFloor, nearMachine: false, floorClear: true));
-
-        // Machine zones and resource storage keep strict placement rules.
         Assert.Equal(
             ItemReleaseMode.ReachIntoSlot,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Trash, ItemReleaseContext.TrashSlot, nearMachine: false, floorClear: true));
+            ItemPolicy.ChooseReleaseMode(ItemReleaseContext.TrashSlot, nearMachine: false, floorClear: true));
         Assert.Equal(
             ItemReleaseMode.ReachIntoSlot,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.TrashBox, ItemReleaseContext.SellZone, nearMachine: false, floorClear: true));
+            ItemPolicy.ChooseReleaseMode(ItemReleaseContext.SellZone, nearMachine: false, floorClear: true));
         Assert.Equal(
             ItemReleaseMode.CarefulLower,
-            ItemPolicy.ChooseReleaseMode(ItemCategory.Protected, ItemReleaseContext.ResourceStorage, nearMachine: false, floorClear: true));
+            ItemPolicy.ChooseReleaseMode(ItemReleaseContext.ResourceStorage, nearMachine: false, floorClear: true));
 
         // Floor clearance always keeps the item collider above the deck.
         Assert.True(ItemPolicy.QuickDropCentreY(1.0f, 0.04f) >= 1.0f + 0.04f + ItemPolicy.DropFloorClearance);
@@ -223,9 +208,8 @@ public sealed class Checks
     [Fact]
     public void ItemsMenuTogglesAndResets()
     {
-        TidyItemFilter tidy = TidyItemFilter.Default;
-        SellItemFilter sell = SellItemFilter.Default;
-        ItemPolicyMenu menu = new(() => tidy, v => tidy = v, () => sell, v => sell = v);
+        ItemPolicySettings settings = new();
+        ItemPolicyMenu menu = new(settings);
 
         // Closed: appends Items to the main command list.
         Assert.Contains("Items", menu.Commands(["Follow", "Tidy"]));
@@ -237,31 +221,60 @@ public sealed class Checks
         Assert.True(menu.KeepPage);
 
         var rows = menu.Commands([]);
-        Assert.Contains("Tidy Trash: on", rows);
-        Assert.Contains("Tidy Packaging: on", rows);
-        Assert.Contains("Sell Trash boxes: on", rows);
-        Assert.Contains("Sell Pipes: off", rows);
-        Assert.Contains("Sell Harvests: off", rows);
-        Assert.Contains("Sell Ores: off", rows);
+        Assert.Contains("Tidy trash: on", rows);
+        Assert.Contains("Tidy packaging: on", rows);
+        Assert.Contains("Sell trash boxes: on", rows);
+        Assert.Contains("Sell pipes: off", rows);
+        Assert.Contains("Sell harvests: off", rows);
+        Assert.Contains("Sell ores: off", rows);
 
-        // Toggle Sell Harvests on and Tidy Trash off.
-        Assert.Equal("Sell Harvests on.", menu.Answer("Sell Harvests: off"));
-        Assert.True((sell & SellItemFilter.PlantHarvests) != 0);
+        // Toggle Sell harvests on and Tidy trash off.
+        Assert.Equal("Sell harvests on.", menu.Answer("Sell harvests: off"));
+        Assert.True((settings.Sell & SellItemFilter.PlantHarvests) != 0);
 
         menu.Commands([]);
-        Assert.Equal("Tidy Trash off.", menu.Answer("Tidy Trash: on"));
-        Assert.True((tidy & TidyItemFilter.Trash) == 0);
+        Assert.Equal("Tidy trash off.", menu.Answer("Tidy trash: on"));
+        Assert.True((settings.Tidy & TidyItemFilter.Trash) == 0);
 
         // Defaults resets both back to safe defaults.
         menu.Commands([]);
         Assert.NotNull(menu.Answer("Defaults"));
-        Assert.Equal(TidyItemFilter.Default, tidy);
-        Assert.Equal(SellItemFilter.Default, sell);
+        Assert.Equal(TidyItemFilter.Default, settings.Tidy);
+        Assert.Equal(SellItemFilter.Default, settings.Sell);
 
-        // Orders closes the page but keeps the commands panel open.
-        menu.Commands([]);
-        Assert.Equal("Choose an order.", menu.Answer("Orders"));
-        Assert.False(menu.Open);
-        Assert.True(menu.KeepPage);
+        Assert.DoesNotContain("Orders", menu.Commands(["Follow"]));
+    }
+
+    [Fact]
+    public void BrokenTabletsAreTidyTrashOnly()
+    {
+        ItemFacts broken = new() { Signature = "BROKEN_TABLET", CanTrash = true, CanSell = true };
+
+        Assert.True(ItemPolicy.CanTidy(broken, TidyItemFilter.Trash));
+        Assert.False(ItemPolicy.CanTidy(broken, TidyItemFilter.EmptyPackaging));
+        Assert.False(ItemPolicy.CanTidy(broken with { CanTrash = false }, TidyItemFilter.Default));
+        Assert.False(ItemPolicy.CanTidy(broken with { Signature = "TABLET" }, TidyItemFilter.Default));
+        Assert.False(ItemPolicy.CanSell(broken, SellItemFilter.TrashBoxes | SellItemFilter.Pipes |
+            SellItemFilter.PlantHarvests | SellItemFilter.Ores));
+    }
+
+    [Fact]
+    public void LoadingAnotherSaveDoesNotInheritItemFilters()
+    {
+        ItemPolicySettings settings = new();
+        ItemPolicySettings saved = new() { Tidy = TidyItemFilter.None, Sell = SellItemFilter.Pipes };
+        ItemPolicyMenu menu = new(settings);
+        menu.Answer("Items");
+
+        settings.Load(saved);
+        Assert.Contains("Tidy trash: off", menu.Commands([]));
+        Assert.Contains("Sell pipes: on", menu.Commands([]));
+        Assert.NotNull(menu.Answer("Sell pipes: on"));
+        Assert.Equal(SellItemFilter.Pipes, saved.Sell);
+
+        settings.Load(null);
+        Assert.Contains("Tidy trash: on", menu.Commands([]));
+        Assert.Contains("Sell trash boxes: on", menu.Commands([]));
+        Assert.Contains("Sell pipes: off", menu.Commands([]));
     }
 }

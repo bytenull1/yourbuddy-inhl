@@ -173,17 +173,26 @@ a suit within `PlayerNearSuitDist` (2 m) of you.
 
 ### the-buddy-sells-only-trash-boxes
 
-**Rule.** The buddy presses a sell button only when every `CanSell && Enabled` item in the zone is
-permitted by `SellItems` (`TrashBoxes` by default), the player is outside the catch zone, the gate
-is fully open, and every buddy stands outside the zone. It presses with `Button.Interact(pilot)`,
-so the player is paid. Otherwise the items stay loaded. A run presses once per load; the rule is
-checked right before each press.
+**Rule.** The buddy loads items permitted by the Items page (`TrashBoxes` by default).
+It presses the sell button only when the player is outside the catch zone, the gate is fully open,
+and every buddy stands outside the zone. The station sells all sellable items in its zone. It presses with `Button.Interact(pilot)`,
+so the player is paid. The station completes the sale using its normal gate and item rules.
 
 **Why.** `SellStation.Sell` sells everything in the zone and kills a player standing inside. A body
 under the gate trips its `AntiCrasher` and the sale silently fails.
 
-**Enforced in.** `SellErrand.PressButton` (with `IErrandBody.AnotherBuddyWhere`) and `TryStart`,
+**Enforced in.** `SellErrand.PressButton`, `TryStart` and
 `SellTask.StandAllowed`.
+
+### tidy-permission-applies-at-the-slot
+
+**Rule.** The current tidy filter applies during pickup, carry and insertion. The slot rechecks
+permission when it receives a held item.
+
+**Why.** The player can change the filter while the buddy carries an item or before the next
+physics step that would consume it.
+
+**Enforced in.** `TidyErrand.LegBlocker` and `NpcItemZones.TryGuardDisposal`.
 
 ### a-selling-run-keeps-its-boxes
 

@@ -33,9 +33,9 @@ namespace YourBuddy
         /// Each interval is the configured one, this much either way at random.
         /// </summary>
         public const float IntervalJitter = 0.25f;
-        public const float ItemReachSeconds = 0.18f;
-        public const float ItemLiftSeconds = 0.2f;
-        public const float ItemAimSeconds = 0.15f;
+        public const float ItemReachSeconds = 0.5f;
+        public const float ItemLiftSeconds = 0.5f;
+        public const float ItemAimSeconds = 0.4f;
         /// <summary>
         /// How many of the nearest candidates a task picks between at random, instead of always the
         /// first. docs/items.md
@@ -172,7 +172,6 @@ namespace YourBuddy
             };
         }
 
-        public static ItemCategory CategoryOf(Grabbable item) => ItemPolicy.Classify(ReadFacts(item));
 
         /// <summary>
         /// Clearly disposable trash: literal trash or spent/empty packaging. docs/items.md §1
@@ -180,16 +179,16 @@ namespace YourBuddy
         public static bool IsTrash(Grabbable item) => ItemPolicy.IsDisposableTrash(ReadFacts(item));
 
         /// <summary>
-        /// Whether Buddy is allowed to tidy `item` under the current TidyItems config. docs/items.md §3
+        /// Whether Buddy is allowed to tidy `item` under the current tidy filter. docs/items.md §3
         /// </summary>
         public static bool IsTidyTarget(Grabbable item) =>
-            ItemPolicy.CanTidy(ReadFacts(item), YourBuddyPlugin.ConfigTidyItems.Value);
+            ItemPolicy.CanTidy(ReadFacts(item), YourBuddyPlugin.ItemSettings.Tidy);
 
         /// <summary>
-        /// Whether Buddy is allowed to sell `item` under the current SellItems config. docs/items.md §4
+        /// Whether Buddy is allowed to sell `item` under the current sell filter. docs/items.md §4
         /// </summary>
         public static bool IsSellTarget(Grabbable item) =>
-            ItemPolicy.CanSell(ReadFacts(item), YourBuddyPlugin.ConfigSellItems.Value);
+            ItemPolicy.CanSell(ReadFacts(item), YourBuddyPlugin.ItemSettings.Sell);
 
         /// <summary>
         /// What idle play may pick up. Disposable trash, or any loose item with ItemPlayAnything. docs/items.md §5

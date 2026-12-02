@@ -93,9 +93,9 @@ energy, buy cells when none are aboard, and a spending limit. All are off by def
 every buddy shares them. A refill starts at 30% and stops at 80%. In the console: `buddy_order resources`. More in
 [resource duties](docs/resources.md).
 
-**Item rules.** In the window, **Items** opens a page of switches for `TidyItems` and `SellItems` (and a **Defaults**
-reset): toggle disposable trash, empty packaging, trash boxes, pipes, plant harvests and ores live without editing the
-config file. Useful supplies (uneaten food, seeds, non-empty fuel/O2/energy containers, medkits, repair kits, tools and
+**Item rules.** In the window, **Items** lets you choose what Buddy tidies or sells. These choices are
+stored with your game, like Resources. **Defaults** restores disposable trash, empty packaging and trash boxes.
+Useful supplies (uneaten food, seeds, non-empty fuel/O2/energy containers, medkits, repair kits, tools and
 suits) are always protected.
 
 **Doors.** The buddy only uses codes you gave it, and only on keypads whose own code matches; the window tells you straight away whether a code opens any door it knows about. Codes are saved with your game. It plans a route around doors it cannot open, and if there is no other way, it waits for you.
@@ -111,11 +111,11 @@ goes to the buddy you last talked to or named.
 <details>
 <summary>The nav graph and node editor</summary>
 
-Wandering and long walks follow a node graph. **NPC.Core ships one for the ship and every station**, so
+Wandering and long walks follow a node graph. **NPC.Core generates ship waypoints and bundles station graphs**, so
 there is nothing to set up. To edit it, press `F8` in game - the editor, its keys and where your own graph is
 saved (`BepInEx/config/NPC.Core/nodegraph.json`) are described in
 [NPC.Core's README](https://github.com/bytenull1/npc-core-inhl#the-node-editor). A graph you edited under an
-older YourBuddy is carried over on first start.
+older YourBuddy is imported on first start. NPC.Core backs it up before saving over legacy ship records.
 
 To make the buddy use a staircase, put a Stair node (`T`) on the bottom and top landings and link them
 (`K`); check with `L` that the connection is there.
@@ -153,11 +153,9 @@ level, the bundled nav graph and the node editor keys belong to NPC.Core, in `co
 | `SuitFetch` | General | `true` | While docked, a buddy aboard fetches a space suit you left lying on the station and sets it down inside your ship's airlock, until two suits are yours or aboard. Needs `EvaSuit`. `buddy_order fetchsuit` starts a fetch now. |
 | `Snacks` | General | `true` | Now and then a buddy deciding for itself eats or drinks something nearby: from a container with food in it, or lying about. Never while you are hungry. `buddy_order snack` triggers one now. |
 | `SnackIntervalMinutes` | General | `13` | Roughly how many minutes pass between snacks (25% more or less each time) - tracks how often the player's own satiety needs topping up. |
-| `Tidying` | General | `true` | Now and then a buddy deciding for itself clears items allowed by `TidyItems`: two to five pieces in a row, loose or out of a cupboard it closes again, into a trash can. `buddy_order tidy` starts a round now. |
+| `Tidying` | General | `true` | Now and then a buddy deciding for itself clears items allowed on the Items page: two to five pieces in a row, loose or out of a cupboard it closes again, into a trash can. `buddy_order tidy` starts a round now. |
 | `TidyIntervalMinutes` | General | `5` | Roughly how many minutes pass between tidying rounds (25% more or less each time). |
-| `TidyItems` | General | `Trash, EmptyPackaging` | Comma-separated disposable categories Buddy may put into trash cans: `Trash`, `EmptyPackaging` (or `None`). |
-| `SellTrash` | General | `true` | When items allowed by `SellItems` are nearby and a sell station is in reach, the buddy carries them to the station, loads them and presses the button once - the money is yours. It only presses when every sellable item in there is allowed by `SellItems` and nobody is standing inside. `buddy_order sell` starts a run now. |
-| `SellItems` | General | `TrashBoxes` | Comma-separated item categories Buddy may sell: `TrashBoxes`, `Pipes`, `PlantHarvests`, `Ores` (or `None`). Pipes, plant harvests and ores are opt-in. |
+| `SellTrash` | General | `true` | When items allowed on the Items page are nearby and a sell station is in reach, the buddy carries them to the station, loads them and presses the button once - the money is yours. It presses when nobody stands inside. The station sells all sellable items in its zone. `buddy_order sell` starts a run now. |
 | `ItemPlay` | General | `true` | Now and then, with nothing better to do, the buddy plays with something loose: carries it across the room, takes it into another room, or throws it about and fetches it back. One to three games in a row. `buddy_order play` starts a session now. |
 | `ItemPlayAnything` | General | `false` | What it may play with. Off: rubbish only. On: any loose object, your tools, food and cells included, which it will throw about like anything else. |
 | `ItemPlayIntervalMinutes` | General | `5` | Roughly how many minutes pass between play sessions (25% more or less each time). |
@@ -289,6 +287,7 @@ The project is an SDK-style class library targeting **.NET Standard 2.1**, so no
    - From the command line, in the repository root: `dotnet build YourBuddy/YourBuddy.csproj -c Release`
    - In Visual Studio / Rider: open `YourBuddy.slnx` for the sibling checkouts and build `Release`.
      With only YourBuddy checked out, open `YourBuddy.Standalone.slnx` and use the DLL in `lib/`.
+     To select a particular DLL from the command line, pass `-p:NpcCoreAssembly=<absolute DLL path>`.
    - There is no framework/toolset mismatch to worry about - `netstandard2.1` builds the same way on any platform with the .NET SDK installed.
 
 5. **Output file**

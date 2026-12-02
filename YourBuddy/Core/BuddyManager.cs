@@ -426,6 +426,7 @@ namespace YourBuddy
             BuddyCryoSpawn.ArmReopen(data?.OpenedCapsule);
             AnomalyMemory.Load(data);
             ResourceDuty.Load(data?.ResourceDuties);
+            YourBuddyPlugin.ItemSettings.Load(data?.ItemPolicy);
             if (data is { Exists: true })
             {
                 _pendingSpawn = data;

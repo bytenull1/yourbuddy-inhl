@@ -50,9 +50,7 @@ namespace YourBuddy
         public static ConfigEntry<float> ConfigSnackIntervalMinutes;
         public static ConfigEntry<bool> ConfigTidying;
         public static ConfigEntry<float> ConfigTidyIntervalMinutes;
-        public static ConfigEntry<TidyItemFilter> ConfigTidyItems;
         public static ConfigEntry<bool> ConfigSellTrash;
-        public static ConfigEntry<SellItemFilter> ConfigSellItems;
         public static ConfigEntry<bool> ConfigHideInClosets;
         public static ConfigEntry<float> ConfigFleeHideBias;
         public static ConfigEntry<bool> ConfigItemPlay;
@@ -66,10 +64,33 @@ namespace YourBuddy
         // ReSharper disable once MemberCanBePrivate.Global
         public static ConfigEntry<float> ConfigMoveSpeed;
 
+        internal static ItemPolicySettings ItemSettings { get; } = new();
+
+        private void RemoveLegacyItemConfig()
+        {
+            // Bind first to take the old entries out of BepInEx's orphan list before removal.
+            bool saveOnSet = Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet = false;
+            try
+            {
+                foreach (string key in new[] { "TidyItems", "SellItems" })
+                {
+                    ConfigDefinition definition = new("General", key);
+                    Config.Bind(definition, "");
+                    Config.Remove(definition);
+                }
+            }
+            finally
+            {
+                Config.SaveOnConfigSet = saveOnSet;
+            }
+        }
+
         private void Awake()
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            RemoveLegacyItemConfig();
 
             ConfigSaveSupport = Config.Bind("General", "SaveSupport", true,
                 "Preserve the buddy's location across saves. Writes a sidecar file '<save name>.buddy' next to the game's save files. " +
@@ -127,21 +148,16 @@ namespace YourBuddy
                 "own Hunger buff starts at 250, so from a full stomach (the ~1000 a player can actually eat up to) " +
                 "that is about 12-13 minutes.");
             ConfigTidying = Config.Bind("General", "Tidying", true,
-                "Now and then the buddy picks up items allowed by TidyItems lying about or from a fridge, cabinet, chest " +
+                "Now and then the buddy picks up items allowed on the Items page lying about or from a fridge, cabinet, chest " +
                 "or locker it closes again, and carries them to a trash can. Only while it decides for itself. " +
                 "'buddy_order tidy' triggers it now.");
             ConfigTidyIntervalMinutes = Config.Bind("General", "TidyIntervalMinutes", 5f,
                 "Roughly how many minutes pass between tidying rounds (each time 25% more or less at random; at least 1).");
-            ConfigTidyItems = Config.Bind("General", "TidyItems", TidyItemFilter.Default,
-                "Which disposable item categories Buddy may put into trash cans (Trash, EmptyPackaging, or None).");
             ConfigSellTrash = Config.Bind("General", "SellTrash", true,
-                "When items allowed by SellItems are nearby and a sell station is within reach, the buddy carries them " +
-                "there, loads them and presses the button; the money is yours. It only presses when every sellable item " +
-                "in the station is allowed by SellItems and nobody stands inside. Only while it decides for itself. " +
+                "When items allowed on the Items page are nearby and a sell station is within reach, the buddy carries them " +
+                "there, loads them and presses the button when nobody stands inside. The station sells everything " +
+                "sellable inside and pays you. Only while the buddy decides for itself. " +
                 "'buddy_order sell' triggers it now.");
-            ConfigSellItems = Config.Bind("General", "SellItems", SellItemFilter.Default,
-                "Which item categories Buddy may carry to a sell station and sell. Defaults to compacted trash boxes (TrashBoxes). " +
-                "Pipes, PlantHarvests and Ores are opt-in.");
             ConfigHideInClosets = Config.Bind("General", "HideInClosets", true,
                 "When the buddy flees the Breathless and a closet or locker is within 8m, it hides inside instead of " +
                 "running across the ship: it opens the doors, gets in, closes them, and comes out once it is calm again " +
@@ -187,6 +203,7 @@ namespace YourBuddy
             // The game's moments and shared services come from NPC.Core, patched once for every NPC mod.
             NpcEvents.Tick += BuddyManager.Tick;
             ResourceDuty.RegisterLifecycle();
+            NpcEvents.WorldReset += () => ItemSettings.Load(null);
             NpcEvents.GameStarting += BuddyCryoSpawn.OnGameStarting;
             NpcEvents.GameStarting += AnomalyMemory.OnGameStarting;
             NpcEvents.SaveLoaded += BuddyManager.ArmPendingSpawn;

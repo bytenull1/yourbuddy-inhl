@@ -3,9 +3,12 @@
 `TidyErrand.cs` (tidying into a trash can), `SellErrand.cs` (selling at a sell station), `PlayErrand.cs`
 (idle play), with the shared item rules in `Items.cs` and `ItemPolicy.cs`. Holding an item and the walk into reach are
 NPC.Core's agent: `NpcHands` and `NpcAgent.Reach.cs` ([its agent.md §6-7](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/agent.md#6-walking-into-reach)).
-Config (General): `Tidying`, `TidyIntervalMinutes` (5), `TidyItems` (`Trash, EmptyPackaging`), `SellTrash`,
-`SellItems` (`TrashBoxes`), `ItemPlay`, `ItemPlayAnything` (off), `ItemPlayIntervalMinutes` (5).
-Talk window: **Items** page toggles `TidyItems` and `SellItems` live (`ItemPolicyMenu.cs`).
+Config (General): `Tidying`, `TidyIntervalMinutes` (5), `SellTrash`, `ItemPlay`,
+`ItemPlayAnything` (off), `ItemPlayIntervalMinutes` (5).
+Talk window: **Items** sets the tidy and sell filters for all buddies in the current game.
+The `.buddy` sidecar saves them with the game when `SaveSupport` is enabled. New and older saves
+without item settings start with disposable trash, empty packaging and trash boxes enabled.
+A tidy run observes the filter through [insertion](invariants.md#tidy-permission-applies-at-the-slot).
 Console: `buddy_order tidy`, `buddy_order sell`, `buddy_order play`, `buddy_dev mind`.
 
 ---
@@ -25,14 +28,14 @@ is deactivated; one without `CanTrash` is thrown back out along `−forward`. At
 a `Trash_Box` (signature `TRASH_BOX`, sellable).
 
 **`CanTrash` is not "is trash"** - first-aid kits, pipes, harvested plants, ores and energy cells all
-have it. `ItemPolicy` classifies items into clearly disposable trash (`TRASH` and empty packaging:
+have it. `ItemPolicy` classifies items into clearly disposable trash (`TRASH`, broken tablets and empty packaging:
 used-up or spoiled `Food`, empty `SeedPack`, broken `LootBox`, empty `ResourceContainer` at 0,
 spent `Consumable` packs at 0, spent `OxygenCandle`), compacted `TRASH_BOX` output, opt-in categories
 (`Pipes`, `PlantHarvests`, `Ores` excluding `MarkedRock`), and protected supplies/gear/story items.
 A partly drained `ResourceContainer`, uneaten food, non-empty seed pack, charged consumable or active
 oxygen candle is `Protected`, never `EmptyPackaging`.
 
-`TidyItems` covers disposable items only (`Trash, EmptyPackaging` by default); `SellItems` covers
+The tidy filter covers disposable items only (`Trash, EmptyPackaging` by default); the sell filter covers
 `TrashBoxes` by default with `Pipes`, `PlantHarvests` and `Ores` opt-in.
 
 **Machines detect items by zone.** Sell stations use live overlap boxes. Machines with
@@ -85,18 +88,20 @@ From the decider, as the `Tidy` urge; the amount of trash nearby raises its scor
    ([behaviour.md §3](behaviour.md#range)), nearest three shuffled - trash (§1) not held:
    - **in a container** (found as snacks find them, [snacks.md §1](snacks.md#1-what-the-game-has)):
      one piece per container. Room built, not a hiding spot you are in;
-   - **loose**: in no container zone and no `ItemDetector` zone.
+   - **loose**: in no container zone and no `ItemDetector` zone. A switched-off room is included
+     if it can be loaded.
 
-   It needs a trash can within `TidyBinRadius` with a reach node. At most three plans; a failed item
+   It needs a trash can on the same vessel within `TidyBinRadius` with a reach node. Buddy loads the
+   selected can's room before checking the route. At most three plans; a failed item
    or container is skipped for 10 minutes.
-4. **Leg one**, up close like a snack (stand points 0.55–0.85 m, reach 0.9 m). **Loose:** 0.18 s,
+4. **Leg one**, up close like a snack (stand points 0.55–0.85 m, reach 0.9 m). **Loose:** 0.5 s,
    `PickUp`; an item moved over 0.5 m, taken or gone ends the walk. **In a container:** open its
    doors, 1.5 s, check the item is still inside, `PickUp`, close the doors it opened at once
    ([a-snack-closes-what-it-opened](invariants.md#a-snack-closes-what-it-opened)).
 5. **Leg two**, holding it, to the trash can's slot: a second `TidyTask` replaces the first directly
    (not via `FinishRoute`, which would put the item down). A failed plan puts it down and skips that
    can.
-6. **Into the slot.** Face the can, 0.15 s (0.2 s if already in reach after pick-up), then the held
+6. **Into the slot.** Face the can, 0.4 s (0.5 s if already in reach after pick-up), then the held
    item reaches to the slot centre (`ReachTo`). The can deactivating it is the success signal. Still
    active after 1.5 s: try once more, then give up and skip that can.
 
@@ -118,7 +123,7 @@ loads as many boxes as the zone takes and presses once, then loads again for the
 the station, the `Queue` to fetch, the `Loaded` list, its `Capacity` and the `Current` box; each leg is
 a `SellTask`.
 
-1. **Candidates.** Any item allowed by `SellItems` (`TrashBoxes` by default; `Pipes`, `PlantHarvests`
+1. **Candidates.** Any item allowed by the sell filter (`TrashBoxes` by default; `Pipes`, `PlantHarvests`
    and `Ores` opt-in) with `CanSell`, not in hands,
    within `SellSearchRadius` flat, reachable, on the buddy's vessel, not in a container or other
    machine. An eligible item **already in a sell station** counts too - it just needs the button.
@@ -129,9 +134,9 @@ a `SellTask`.
    Items already inside go straight into `Loaded`. One load is capped by `SellMaxBoxes` (4;
    `SellMaxBoxesTransit` (2) at the Oxygen, Solar and Fuel stations, whose sales area is smaller) and
    by the room left in the zone (`SellZoneMaxItems`); the rest stay queued for the next load.
-3. **Before setting off:** every sellable item in the station is allowed by `SellItems`, and both the
+3. **Before setting off:** both the
    load point and the button have a reach node with a stand point **outside** the station.
-4. **Box leg**, up close like tidying: 0.18 s, `PickUp`. Big items are held clear of the body.
+4. **Box leg**, up close like tidying: 0.5 s, `PickUp`. Big items are held clear of the body.
    `PickUp` calls `Grabbable.AwakeNearItems` (as the game does when the player takes an item): resting
    items are kinematic, so whatever lay on the box would hover instead of falling. That call only covers the
    item's own detector zone, so `WakeStackedOn` also wakes, body included, everything lying on the box's
@@ -139,16 +144,16 @@ a `SellTask`.
 5. **Load leg:** stand points 1.35 / 1.6 m from the zone centre, reach 1.8 m, never within 0.35 m of
    the zone. Wait for the gate to be fully open (up to 20 s). The item has 1.5 s to get to its drop
    point (sized from its non-trigger `BoxCollider`, else `NpcHands.Extents` while held). After release
-   and 0.45 s of settling, the live sale scan must find it. Then fetch the next item (`TryNextBox`),
+   and 1 s of settling, the live sale scan must find it. Then fetch the next item (`TryNextBox`),
    or go to the button once the zone is full or the queue is empty. Every item `TryNextBox` leaves out
    is logged with the reason.
 6. **Button leg:** terminal reach (stand points 0.8–1.4 m, reach 1.6 m), outside the station. Press
    only if ([the-buddy-sells-only-trash-boxes](invariants.md#the-buddy-sells-only-trash-boxes)):
    - at least one run item is still in the cage (`SellRun.InCage`);
-   - nothing sellable outside `SellItems` is in the zone;
    - the gate is fully open, **you are not in the catch zone** and no other buddy stands in the zone
      (waits up to 20 s);
    - then `Button.Interact(pilot)` - your press, your money.
+
 7. **Confirm:** every loaded box destroyed within 10 s → `Sold 3 trash boxes for N`. The gate open
    again 1.5 s after the press with boxes still there means something was under it; that station is
    skipped for `SellRetrySeconds`. Boxes still queued: the next load starts at once
@@ -238,19 +243,19 @@ offer.
      not beside a machine, and **in sight of where the item lay** (so the same room).
    - **Carry to another room** (`CarryFar`), 8–25 m. The same test **without** the sight line, so the
      graph can route the item out of the room.
-   - **Throw** across the room. Hold 0.25 s, turn to the throw direction, let go at 5–9 m/s tilted up
+   - **Throw** across the room. Hold 0.5 s, turn to the throw direction, let go at 5–9 m/s tilted up
      1.6 m/s. The direction is the clearest of eight flat ones (a sphere of the item's size swept
      2.5 m; a machine along the way counts as blocked), **never within 35° of the player** within
-     8 m. Then watch 2 s.
+     8 m. Buddy rechecks the launch position and the space from its body to its hands after turning.
+     If the throw is obstructed, it sets the item down at a clear point instead. Then watch 2 s.
 
      **What it throws, it fetches.** A game has 1–3 throws. After each, the buddy walks to where the
      item landed (up to `PlayFetchRadius`, 12 m) and picks it up; after the last it puts it down
      there. An item it cannot get back to is left, with a line saying why.
 
-   Loose disposable trash on clear open floor away from machines is released with a **quick floor
-   drop** (at least 5 cm above the deck, matching `PlayerController.GetDropPoint`). Non-trash items
-   (under `ItemPlayAnything`) or near-machine drops are **lowered** at 1.4 m/s and released within
-   3 cm or after 1.2 s.
+   Buddy lets go of disposable trash from its current hand position at the end of a carry or
+   after retrieving the last throw. Other loose items use a checked floor placement, with
+   controlled lowering when the footprint is blocked or near a machine.
 5. The walk to the item is tidying's leg one.
 
 A flee, order or save puts a held item down (§2). Nothing is ever thrown at the Breathless or the
@@ -291,7 +296,6 @@ Selling:
 [ai] Selling: another load - 2 trash boxes left, 4 at a time
 [ai] Selling: leaving the trash box at (-0.2, 0.6, 1.3) out of this run - someone took it
 [ai] A trash box lies 0.08m across the sell station's edge - loading it again
-[ai] Selling: your 'Energy_Cell' is in the sell station too - the trash box stays loaded, you sell
 [ai] Selling: the sell station opened again without selling - something is under its gate
 [mind] Sell: not the sell station at (…): no nav node near the sell station has a clear walk to it from outside its gate - skipping it for 600s   <- level 2
 ```

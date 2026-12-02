@@ -8,14 +8,21 @@ namespace YourBuddy
     /// One buddy's side of NPC.Core's talk window. The orders are in BuddyDialogCommands.
     /// See docs/dialog.md.
     /// </summary>
-    internal sealed class BuddyConversation(BuddyBehaviour buddy) : INpcConversation, INpcCommandPage
+    internal sealed class BuddyConversation(BuddyBehaviour buddy) : INpcConversation, INpcCommandPage, INpcCommandBack
     {
         private readonly ResourceDutyMenu resources = new();
-        private readonly ItemPolicyMenu items = new(
-            () => YourBuddyPlugin.ConfigTidyItems.Value, v => YourBuddyPlugin.ConfigTidyItems.Value = v,
-            () => YourBuddyPlugin.ConfigSellItems.Value, v => YourBuddyPlugin.ConfigSellItems.Value = v);
+        private readonly ItemPolicyMenu items = new(YourBuddyPlugin.ItemSettings);
 
         public bool KeepCommandsOpen => resources.KeepPage || items.KeepPage;
+
+        public bool TryGoBack()
+        {
+            if (!resources.Open && !items.Open) return false;
+
+            resources.Reset();
+            items.Reset();
+            return true;
+        }
 
         public INpc Npc => buddy.Agent;
 

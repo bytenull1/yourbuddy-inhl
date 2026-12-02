@@ -57,7 +57,7 @@ namespace YourBuddy
         /// The held box's centre this near its drop point counts as there.
         /// </summary>
         private const float SellDropArrival = 0.05f;
-        private const float SellSettleSeconds = 0.45f;
+        private const float SellSettleSeconds = 1f;
         /// <summary>
         /// Waiting for the gate to open, or for the player to step out of the station, before giving up.
         /// </summary>
@@ -188,18 +188,6 @@ namespace YourBuddy
             /// </summary>
             public bool HasBox(Grabbable item) => Encloses(item) || Holds(item);
 
-            /// <summary>
-            /// Something SellStation.Sell would sell that the current SellItems config does not permit.
-            /// </summary>
-            public Grabbable? OtherSellable()
-            {
-                foreach (Grabbable item in Detector.GetItemsInZone())
-                {
-                    if (item != null && item is { CanSell: true, Enabled: true } && !IsSellTarget(item)) return item;
-                }
-                return null;
-            }
-
             public static SellStationParts? Read(SellStation station)
             {
                 InstantItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
@@ -298,7 +286,7 @@ namespace YourBuddy
 
             public static string Count(int items)
             {
-                bool onlyBoxes = YourBuddyPlugin.ConfigSellItems.Value == SellItemFilter.TrashBoxes;
+                bool onlyBoxes = YourBuddyPlugin.ItemSettings.Sell == SellItemFilter.TrashBoxes;
                 if (onlyBoxes) return items == 1 ? "the trash box" : items + " trash boxes";
                 return items == 1 ? "the item" : items + " items";
             }
@@ -438,7 +426,7 @@ namespace YourBuddy
                 CollectSellCandidates(out int skipped);
                 if (SellCandidates.Count == 0)
                 {
-                    string noun = YourBuddyPlugin.ConfigSellItems.Value == SellItemFilter.TrashBoxes ? "trash box" : "item to sell";
+                    string noun = YourBuddyPlugin.ItemSettings.Sell == SellItemFilter.TrashBoxes ? "trash box" : "item to sell";
                     report = $"there is no {noun} within {SellSearchRadius:0}m" + (skipped > 0 ? $" ({skipped} I could not deal with lately)" : "");
                     return Failed(report);
                 }
@@ -460,12 +448,6 @@ namespace YourBuddy
                     continue;
                 }
 
-                Grabbable? other = parts.OtherSellable();
-                if (other != null)
-                {
-                    sellTry.Failure = $"your '{ItemLabelOf(other)}' is in the sell station - I would sell it too";
-                    continue;
-                }
                 // Every box this station can take in one trip, since one press sells the lot. docs/items.md §4
                 SellRun run = BuildSellRun(parts, candidate.Box, sellTry.Items);
                 // Its zone is already as full as the buddy will make it, and nothing of ours is in it.
@@ -896,12 +878,6 @@ namespace YourBuddy
             if (player == null)
             {
                 End(task, "there is nobody to pay - the trash box stays loaded", 0f);
-                return;
-            }
-            Grabbable? other = parts.OtherSellable();
-            if (other != null)
-            {
-                End(task, $"your '{ItemLabelOf(other)}' is in the sell station too - the trash box stays loaded, you sell", SellSkipSeconds);
                 return;
             }
             SellRun run = task.Run;

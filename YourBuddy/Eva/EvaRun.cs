@@ -181,6 +181,12 @@ namespace YourBuddy
 
         private void WearNow(Suit spare)
         {
+            if (suitReason == BuddySuit.SuitReason.Survival && !suit.StillHasSpare(spare))
+            {
+                Abort("it is your only suit");
+                return;
+            }
+
             string? failure = suit.Wear(spare, suitReason);
             if (failure != null)
             {

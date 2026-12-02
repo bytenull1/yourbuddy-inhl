@@ -17,10 +17,12 @@ namespace YourBuddy
             List<string> labels = [];
             void Add(string label, string action) { labels.Add(label); buttons[label] = action; }
             for (int i = 0; i < ResourceKinds.Count; i++)
-                Add($"{ResourceKinds.Label(i)}: {(s.Rule(i).Enabled ? "on" : "off")}", i.ToString());
+            {
+                string label = ResourceKinds.Label(i);
+                Add($"{char.ToUpperInvariant(label[0])}{label[1..]}: {(s.Rule(i).Enabled ? "on" : "off")}", i.ToString());
+            }
             Add($"Buying: {(s.Buying ? "on" : "off")}", "buying");
             Add($"Limit: {s.Budget}", "budget");
-            Add("Orders", "back");
             return labels;
         }
 
@@ -34,7 +36,6 @@ namespace YourBuddy
             }
             if (!Open || !buttons.TryGetValue(text, out string? action)) { Reset(); return null; }
             ResourceDutySettings s = ResourceDuty.Settings;
-            if (action == "back") { Reset(); KeepPage = true; return "Choose an order."; }
             s.Paused = false;
             if (action == "buying") { s.Buying = !s.Buying; return s.Buying ? "Buying allowed within the limit." : "Buying off."; }
             if (action == "budget") { s.CycleBudget(); return $"Spending limit: {s.Budget}."; }

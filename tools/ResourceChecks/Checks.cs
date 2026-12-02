@@ -69,7 +69,7 @@ public sealed class Checks(ITestOutputHelper output)
         var flat = BuddyDialogCommands.NamesFor(buddy);
         Check(menu.Commands(flat).Take(flat.Count).SequenceEqual(flat), "flat orders preserved");
         Answer("Resources");
-        Check(menu.Open && menu.KeepPage && menu.Commands(flat).Count == 6, "single resources page stays open");
+        Check(menu.Open && menu.KeepPage && menu.Commands(flat).Count == 5, "single resources page stays open");
         string oxygen = menu.Commands(flat)[0];
         bool wasEnabled = settings.Oxygen.Enabled;
         Check(!Answer(oxygen).Contains('\n') && settings.Oxygen.Enabled != wasEnabled && menu.KeepPage, "toggle uses one-line reply and stays open");
@@ -80,8 +80,7 @@ public sealed class Checks(ITestOutputHelper output)
         Check(Answer("1234") == "code:1234", "numbers retain door-code semantics");
         Answer("resources");
         menu.Commands(flat);
-        Answer("Orders");
-        Check(!menu.Open && menu.KeepPage && menu.Commands(flat).Contains("Follow"), "Orders returns to flat page in place");
+        Check(!menu.Commands(flat).Contains("Orders"), "The window supplies the Back action");
         menu.Reset();
         Check(!menu.KeepPage, "closing conversation resets navigation");
         ResourceProbeBudget budget = new(4);
@@ -136,11 +135,11 @@ public sealed class Checks(ITestOutputHelper output)
         settings = ResourceDuty.Settings;
         menu.Answer("resources");
         var page = menu.Commands(flat);
-        Check(page[0] == "oxygen: off" && page[3] == "Buying: off" && page[4] == "Limit: 0", "the page shows each rule, Buying and the limit");
+        Check(page[0] == "Oxygen: off" && page[3] == "Buying: off" && page[4] == "Limit: 0", "the page shows each rule, Buying and the limit");
         settings.Paused = true;
-        Check(menu.Answer("oxygen: off") == "oxygen duty on." && settings.Oxygen.Enabled && !settings.Paused, "a rule toggles on and lifts a pause");
-        Check(menu.Commands(flat)[0] == "oxygen: on", "the redrawn page shows the change");
-        Check(menu.Answer("oxygen: off") == null && settings.Oxygen.Enabled && !menu.Open, "a label from the older drawing is no button");
+        Check(menu.Answer("Oxygen: off") == "oxygen duty on." && settings.Oxygen.Enabled && !settings.Paused, "a rule toggles on and lifts a pause");
+        Check(menu.Commands(flat)[0] == "Oxygen: on", "the redrawn page shows the change");
+        Check(menu.Answer("Oxygen: off") == null && settings.Oxygen.Enabled && !menu.Open, "a label from the older drawing is no button");
         menu.Answer("resources");
         menu.Commands(flat);
         settings.Paused = true;
@@ -150,7 +149,7 @@ public sealed class Checks(ITestOutputHelper output)
         menu.Commands(flat);
         Check(menu.Answer("Limit: 0") == "Spending limit: 1500." && settings.Budget == 1500, "Limit steps to the next preset");
         menu.Commands(flat);
-        Check(menu.Answer("oxygen: on") == "oxygen duty off." && !settings.Oxygen.Enabled, "a rule toggles off");
+        Check(menu.Answer("Oxygen: on") == "oxygen duty off." && !settings.Oxygen.Enabled, "a rule toggles off");
         menu.Reset();
         output.WriteLine($"Passed {checks} resource lifecycle, policy, menu and probe-budget checks.");
     }

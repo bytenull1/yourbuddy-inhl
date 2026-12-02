@@ -24,18 +24,24 @@
     <NpcCoreProject>$(MSBuildThisFileDirectory)..\..\npc-core-inhl\NPC.Core\NPC.Core.csproj</NpcCoreProject>
   </PropertyGroup>
 
-  <ItemGroup Condition="Exists('$(NpcCoreProject)')">
+  <ItemGroup Condition="'$(NpcCoreAssembly)' == '' And Exists('$(NpcCoreProject)')">
     <ProjectReference Include="$(NpcCoreProject)">
       <Private>false</Private>
     </ProjectReference>
   </ItemGroup>
 
-  <ItemGroup Condition="!Exists('$(NpcCoreProject)')">
+  <ItemGroup Condition="'$(NpcCoreAssembly)' != '' Or !Exists('$(NpcCoreProject)')">
     <Reference Include="NPC.Core">
-      <HintPath>lib\NPC.Core.dll</HintPath>
+      <HintPath Condition="'$(NpcCoreAssembly)' != ''">$(NpcCoreAssembly)</HintPath>
+      <HintPath Condition="'$(NpcCoreAssembly)' == ''">lib\NPC.Core.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <Target Name="ValidateNpcCoreAssembly" BeforeTargets="ResolveAssemblyReferences"
+          Condition="'$(NpcCoreAssembly)' != '' And !Exists('$(NpcCoreAssembly)')">
+    <Error Text="NpcCoreAssembly does not exist: $(NpcCoreAssembly)" />
+  </Target>
 
   <ItemGroup>
     <Reference Include="0Harmony">

@@ -506,6 +506,28 @@ public sealed class Checks(ITestOutputHelper output)
             return NpcPlayer.Pilot;
         }
 
+        var hallItem = new Grabbable { transform = new() { position = new(2, 0, 0) } };
+        var hallCell = new ResourceContainer { transform = hallItem.transform, Type = ResourceType.Oxygen };
+        hallCell.Components[typeof(Grabbable)] = hallItem;
+        var hall = Shopping();
+        NpcVessels.Owners[hallItem.transform] = "station";
+        SceneScan.Snapshot<ResourceContainer>.Items = [hallCell];
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic;
+        var findCell = typeof(ResourceErrand).GetMethod("FindCell", hidden | System.Reflection.BindingFlags.Instance)
+            ?? throw new InvalidOperationException("No cell search");
+        hall.Body.NearAt = leg => leg.Own != hallItem.transform;
+        hall.Body.FailAt = leg => leg.Own == hallItem.transform ? "a door I cannot open" : null;
+        Time.frameCount++;
+        Check(findCell.Invoke(hall.Job, null) is false, "the real cell search fails from the ship");
+        hall.Body.Transform.position = new(2, 0, 0);
+        hall.Body.NearAt = null;
+        hall.Body.FailAt = null;
+        Time.frameCount++;
+        hall.Body.Leg!.Approach(out _); // Shopping established the shop leg.
+        Check(Pilot().CashSystem.Cash == 1000 && hall.Body.Leg?.Name == "resource cell",
+            $"an earlier failed reach from the ship does not hide a hall cell when Buddy reaches the shop (cash={Pilot().CashSystem.Cash}, leg={hall.Body.Leg?.Name}, status={ResourceDuty.Status})");
+        hall.Body.FinishRoute();
+
         var waitingShop = Shopping(spare: true);
         Grabbable productAtShop = (waitingShop.Shop.Items ?? throw new InvalidOperationException("no shop stock"))[0];
         NpcHands.Measured[productAtShop.gameObject] = new Bounds { extents = Vector3.one * .4f, size = Vector3.one * .8f };

@@ -32,6 +32,19 @@ namespace YourBuddy
         Default = TrashBoxes,
     }
 
+    // Talk-window choices shared by all buddies in a save. docs/items.md
+    public sealed class ItemPolicySettings
+    {
+        public TidyItemFilter Tidy { get; set; } = TidyItemFilter.Default;
+        public SellItemFilter Sell { get; set; } = SellItemFilter.Default;
+
+        internal void Load(ItemPolicySettings? saved)
+        {
+            Tidy = saved?.Tidy ?? TidyItemFilter.Default;
+            Sell = saved?.Sell ?? SellItemFilter.Default;
+        }
+    }
+
     internal enum ItemCategory
     {
         Protected,
@@ -114,7 +127,7 @@ namespace YourBuddy
         {
             string sig = item.Signature ?? string.Empty;
 
-            if (sig == TrashSignature) return ItemCategory.Trash;
+            if (sig is TrashSignature or "BROKEN_TABLET") return ItemCategory.Trash;
             if (sig == TrashBoxSignature) return ItemCategory.TrashBox;
             if (sig is MetalPipeSignature or PipeJointSignature) return ItemCategory.Pipe;
             if (sig == HarvestedPlantSignature) return ItemCategory.PlantHarvest;
@@ -164,19 +177,17 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// Chooses how Buddy releases a carried item. Loose disposable trash on open floor away from
-        /// machines uses a quick floor drop; precise machine zones and non-trash items stay controlled.
+        /// Chooses how Buddy releases a carried item based on the placement and clearance.
         /// </summary>
         public static ItemReleaseMode ChooseReleaseMode(
-            ItemCategory category, ItemReleaseContext context, bool nearMachine, bool floorClear)
+            ItemReleaseContext context, bool nearMachine, bool floorClear)
         {
             return context switch
             {
                 ItemReleaseContext.TrashSlot or ItemReleaseContext.SellZone => ItemReleaseMode.ReachIntoSlot,
                 ItemReleaseContext.ResourceStorage => ItemReleaseMode.CarefulLower,
                 ItemReleaseContext.InterruptDrop => ItemReleaseMode.QuickFloorDrop,
-                ItemReleaseContext.PlayFloor when !nearMachine && floorClear &&
-                    category is ItemCategory.Trash or ItemCategory.EmptyPackaging => ItemReleaseMode.QuickFloorDrop,
+                ItemReleaseContext.PlayFloor when !nearMachine && floorClear => ItemReleaseMode.QuickFloorDrop,
                 _ => ItemReleaseMode.CarefulLower,
             };
         }

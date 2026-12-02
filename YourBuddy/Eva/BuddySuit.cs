@@ -70,7 +70,9 @@ namespace YourBuddy
             foreach (EquipmentHolder holder in SceneSweeps.WithInactive<EquipmentHolder>())
             {
                 // Not a locker on a station you are not docked at. docs/eva.md
-                if (holder != null && holder.Item is Suit { Isolated: true } displayed && Items.Loadable(holder)) SuitBuffer.Add(displayed);
+                if (holder != null && holder.Item is Suit { Isolated: true } displayed &&
+                    !displayed.gameObject.activeSelf && Items.Loadable(holder) && !SuitBuffer.Contains(displayed))
+                    SuitBuffer.Add(displayed);
             }
             return SuitBuffer.Count;
         }
@@ -81,7 +83,8 @@ namespace YourBuddy
         private static bool PlayerIsSuited()
         {
             Player? pilot = NpcPlayer.Pilot;
-            return pilot != null && pilot.EquipmentSystem != null && pilot.EquipmentSystem.SuitEquipped;
+            return pilot != null && pilot.EquipmentSystem != null && pilot.EquipmentSystem.SuitEquipped &&
+                pilot.EquipmentSystem.CachedSuitItem is { Isolated: true };
         }
 
         /// <summary>
@@ -107,20 +110,24 @@ namespace YourBuddy
         /// </summary>
         private bool ReleaseFromDisplay(Suit suit)
         {
+            EquipmentHolder? holder = DisplayFor(suit);
+            if (holder == null || !holder.isActiveAndEnabled) return false;
+
+            // The parameter is unused; TryDropItem drops at the holder's own dropPoint.
+            holder.TryDropItem(null!);
+            if (!suit.gameObject.activeSelf) return false;
+
+            YourBuddyPlugin.Log.LogInfo("[suit] " + body.Name + " took the suit out of its locker");
+            return true;
+        }
+
+        internal static EquipmentHolder? DisplayFor(Suit suit)
+        {
             foreach (EquipmentHolder holder in SceneSweeps.WithInactive<EquipmentHolder>())
             {
-                if (holder == null || holder.Item != suit) continue;
-
-                // The parameter is unused; TryDropItem drops at the holder's own dropPoint.
-                holder.TryDropItem(null!);
-                if (suit.gameObject.activeSelf)
-                {
-                    YourBuddyPlugin.Log.LogInfo("[suit] " + body.Name + " took the suit out of its locker");
-                    return true;
-                }
-                return false;
+                if (holder != null && holder.Item == suit) return holder;
             }
-            return false;
+            return null;
         }
 
         /// <summary>
@@ -180,6 +187,18 @@ namespace YourBuddy
         /// the suit-up urge.
         /// </summary>
         internal bool SpareSuitAvailable() => TakeableSuit(out _) != null;
+
+        internal bool StillHasSpare(Suit target)
+        {
+            if (PlayerIsSuited()) return true;
+
+            CollectSuits();
+            foreach (Suit other in SuitBuffer)
+            {
+                if (other != target && (!other.gameObject.activeSelf || HeldBlocker(other) == null)) return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// A run is under way (walking to a suit, to or through an airlock).

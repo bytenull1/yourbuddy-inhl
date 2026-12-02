@@ -57,7 +57,7 @@ namespace YourBuddy
                 (!shipOnly || NpcVessels.OwnerOfTransform(floor.collider.transform) == NavGraph.ShipOwner);
         }
 
-        internal static bool Clear(Vector3 center, Vector3 half, Transform? item, bool shipOnly = true)
+        internal static bool Clear(Vector3 center, Vector3 half, Transform? item, bool shipOnly = true, float floorGap = .03f)
         {
             if (NpcDoors.ChamberAt(center, withShip: true) != null) return Blocked("airlock chamber");
             // Require support beneath the whole footprint, on the same deck.
@@ -67,7 +67,7 @@ namespace YourBuddy
                 {
                     Vector3 sample = center + new Vector3(x * half.x, 0, z * half.z);
                     if (!FindFloor(sample, out RaycastHit floor, shipOnly) ||
-                        Mathf.Abs(floor.point.y - (center.y - half.y - .03f)) > .04f) return Blocked("uneven or missing floor support");
+                        Mathf.Abs(floor.point.y - (center.y - half.y - floorGap)) > .04f) return Blocked("uneven or missing floor support");
                 }
             }
             int count = Physics.OverlapBoxNonAlloc(center, half, Overlaps, Quaternion.identity,

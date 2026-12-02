@@ -16,6 +16,7 @@ namespace YourBuddy
         public BuddyState[]? Buddies { get; init; }
 
         public ResourceDutySettings? ResourceDuties { get; init; }
+        public ItemPolicySettings? ItemPolicy { get; init; }
 
         // The first buddy again, so a mod version from before Buddies still restores one.
         public bool Exists { get; init; }
@@ -65,6 +66,7 @@ namespace YourBuddy
             {
                 Buddies = [.. buddies],
                 ResourceDuties = ResourceDuty.Settings,
+                ItemPolicy = YourBuddyPlugin.ItemSettings,
                 KnownPinCodes = codes,
                 OpenedCapsule = openedCapsule,
                 AnomaliesHappened = AnomalyMemory.HappenedNow,

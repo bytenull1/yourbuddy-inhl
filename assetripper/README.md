@@ -56,7 +56,7 @@ Open the `primary/` `.glb` files in Blockbench with the glTF Importer plugin
 
 ## Build 6 Mono (Unity 6000.6.5f1)
 
-Run the export tool from the YourBuddy checkout. Install the tested decoder with
+Run the export tool from the YourBuddy checkout. Install the decoder with
 `python -m pip install UnityPy==1.25.3`. Write all outputs under the ignored, versioned
 `assetripper/0.9.0_v6/` tree. The folder retains its historical name so existing exports
 and tools keep their paths.

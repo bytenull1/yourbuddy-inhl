@@ -47,6 +47,14 @@ namespace YourBuddy
             }
         }
 
+        internal static class EquipmentHolderAccess
+        {
+            private static readonly FieldInfo? Drop = Field<Transform>(
+                typeof(EquipmentHolder), "dropPoint", "fetching a displayed suit");
+
+            internal static Transform? DropPoint(EquipmentHolder holder) => Get<Transform>(Drop, holder);
+        }
+
         internal static class ResourceAccess
         {
             private const string Feature = "resource duties";

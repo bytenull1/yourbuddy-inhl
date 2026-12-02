@@ -365,8 +365,10 @@ namespace YourBuddy
             {
                 if (candidate == null || candidate.Data == null || candidate.Type != ResourceKinds.Type(ofKind) || candidate.Value <= 0) continue;
                 if (NpcVessels.OwnerOfTransform(candidate.transform) != NavGraph.ShipOwner) continue;
-                // A cell Buddy failed to reach lately is no stock: it must not stop a purchase.
-                if (Skips.Has(candidate.transform)) continue;
+                // A cell skipped after a pickup failure is no stock.
+                if (Skips.Has(candidate.transform) ||
+                    (candidate.TryGetComponent(out Grabbable item) &&
+                     Remembered(new Leg(this, Items.ItemTop(item), candidate.transform, Phase.Fetch)) == false)) continue;
                 if (Items.Loadable(candidate) || (loader != null && GameInternals.ResourceAccess.Current(loader) == candidate)) count++;
             }
             return count;
@@ -493,7 +495,7 @@ namespace YourBuddy
             SetOffResult result = SetOff(leg, (step, route) =>
             {
                 if (walk) Begin(step, route, RetryDelay, step.Describe());
-            }, ref plans, 1, ref failure, onePlanPerFrame: budgeted);
+            }, ref plans, 1, ref failure, onePlanPerFrame: budgeted, skipOnFailure: leg.Stage != Phase.Fetch);
             if (result == SetOffResult.Later)
             {
                 planLater = true;
@@ -510,13 +512,14 @@ namespace YourBuddy
             reachMemo.RemoveAll(memo => Time.time >= memo.Until);
             foreach (ReachMemo memo in reachMemo)
             {
-                if (memo.Own == leg.Own && memo.Stage == leg.Stage && (memo.Point - leg.TargetPoint).sqrMagnitude < 0.01f) return memo.Reachable;
+                if (memo.Own == leg.Own && memo.Stage == leg.Stage && (memo.Point - leg.TargetPoint).sqrMagnitude < 0.01f &&
+                    (memo.Origin - Here).sqrMagnitude < MovedSqr) return memo.Reachable;
             }
             return null;
         }
 
         private void Remember(Leg leg, bool reachable) =>
-            reachMemo.Add(new ReachMemo(leg.Own, leg.Stage, leg.TargetPoint, reachable, Time.time + ReachMemoSeconds));
+            reachMemo.Add(new ReachMemo(leg.Own, leg.Stage, leg.TargetPoint, Here, reachable, Time.time + ReachMemoSeconds));
 
         private bool PlanDelivery() => Storage.Walk() == StorageResult.Found || BeginSearch();
 
@@ -894,11 +897,12 @@ namespace YourBuddy
         private enum Phase { Fetch, Insert, Buy, Deliver, Search, Settle, Clear }
 
         // Whether a leg could be planned to, lately.
-        private readonly struct ReachMemo(Transform own, Phase stage, Vector3 point, bool reachable, float until)
+        private readonly struct ReachMemo(Transform own, Phase stage, Vector3 point, Vector3 origin, bool reachable, float until)
         {
             public readonly Transform Own = own;
             public readonly Phase Stage = stage;
             public readonly Vector3 Point = point;
+            public readonly Vector3 Origin = origin;
             public readonly bool Reachable = reachable;
             public readonly float Until = until;
         }

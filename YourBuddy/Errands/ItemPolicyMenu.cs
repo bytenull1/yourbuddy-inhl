@@ -5,24 +5,22 @@ namespace YourBuddy
 {
     /// <summary>
     /// Talk-window page for toggling which item categories Buddy may tidy or sell.
-    /// Changes write straight through to TidyItems / SellItems config. docs/items.md
+    /// Changes apply to the current save. docs/items.md
     /// </summary>
-    internal sealed class ItemPolicyMenu(
-        Func<TidyItemFilter> getTidy, Action<TidyItemFilter> setTidy,
-        Func<SellItemFilter> getSell, Action<SellItemFilter> setSell)
+    internal sealed class ItemPolicyMenu(ItemPolicySettings settings)
     {
         private static readonly (string Label, TidyItemFilter Flag)[] TidyRows =
         [
-            ("Tidy Trash", TidyItemFilter.Trash),
-            ("Tidy Packaging", TidyItemFilter.EmptyPackaging),
+            ("Tidy trash", TidyItemFilter.Trash),
+            ("Tidy packaging", TidyItemFilter.EmptyPackaging),
         ];
 
         private static readonly (string Label, SellItemFilter Flag)[] SellRows =
         [
-            ("Sell Trash boxes", SellItemFilter.TrashBoxes),
-            ("Sell Pipes", SellItemFilter.Pipes),
-            ("Sell Harvests", SellItemFilter.PlantHarvests),
-            ("Sell Ores", SellItemFilter.Ores),
+            ("Sell trash boxes", SellItemFilter.TrashBoxes),
+            ("Sell pipes", SellItemFilter.Pipes),
+            ("Sell harvests", SellItemFilter.PlantHarvests),
+            ("Sell ores", SellItemFilter.Ores),
         ];
 
         internal bool Open { get; private set; }
@@ -36,8 +34,8 @@ namespace YourBuddy
             replies.Clear();
             if (!Open) return [.. normal, "Items"];
 
-            TidyItemFilter tidy = getTidy();
-            SellItemFilter sell = getSell();
+            TidyItemFilter tidy = settings.Tidy;
+            SellItemFilter sell = settings.Sell;
             List<string> labels = [];
 
             foreach ((string name, TidyItemFilter flag) in TidyRows)
@@ -45,7 +43,7 @@ namespace YourBuddy
                 bool on = (tidy & flag) != 0;
                 string label = $"{name}: {(on ? "on" : "off")}";
                 labels.Add(label);
-                actions[label] = () => setTidy(getTidy() ^ flag);
+                actions[label] = () => settings.Tidy ^= flag;
                 replies[label] = $"{name} {(on ? "off" : "on")}.";
             }
 
@@ -54,21 +52,17 @@ namespace YourBuddy
                 bool on = (sell & flag) != 0;
                 string label = $"{name}: {(on ? "on" : "off")}";
                 labels.Add(label);
-                actions[label] = () => setSell(getSell() ^ flag);
+                actions[label] = () => settings.Sell ^= flag;
                 replies[label] = $"{name} {(on ? "off" : "on")}.";
             }
 
             labels.Add("Defaults");
             actions["Defaults"] = () =>
             {
-                setTidy(TidyItemFilter.Default);
-                setSell(SellItemFilter.Default);
+                settings.Tidy = TidyItemFilter.Default;
+                settings.Sell = SellItemFilter.Default;
             };
             replies["Defaults"] = "Item rules reset to defaults (disposable trash and trash boxes only).";
-
-            labels.Add("Orders");
-            actions["Orders"] = () => { Reset(); KeepPage = true; };
-            replies["Orders"] = "Choose an order.";
 
             return labels;
         }

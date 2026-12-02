@@ -106,7 +106,7 @@ See [behaviour.md §3](behaviour.md#3-the-decider).
 | `StraightEnterMaxDist` | 6 m | the straight walk into the chamber starts within this, and a shut door into it is waited beside |
 | `ClearDistance` / `ClearArrival` | 2.2 m / 1.4 m | the crossing leg walks to this far beyond the opened door, and is through within this of it |
 | `WaitTraceSeconds` | 15 s | the throttled "waits in the airlock" log line |
-| `FetchInterval` / `FetchRetryDelay` / `FetchSkipSeconds` | 120 s / 180 s / 45 s | the suit-fetch errand's schedule |
+| `FetchInterval` / `FetchRetryDelay` / `FetchSkipSeconds` | 120 s / 180 s / 180 s | the suit-fetch errand's schedule |
 
 ### Items every errand shares - `Items.cs`
 
@@ -120,7 +120,7 @@ Snacks, tidying, selling, play and hiding walk up to an item or a container's do
 | `ContainerMargin` | 2 m | containers this far beyond a search radius still count, so their contents are not "loose" |
 | `ContainerSearchDepth` | 2 | parents up from a `Door` to its container |
 | `DoorOpenSeconds` | 1.5 s | looking in while a container's doors open |
-| `ItemReachSeconds` / `ItemLiftSeconds` / `ItemAimSeconds` | 0.18 / 0.2 / 0.15 s | before pick-up; after, if the next leg is in reach; before letting go |
+| `ItemReachSeconds` / `ItemLiftSeconds` / `ItemAimSeconds` | 0.5 / 0.5 / 0.4 s | before pick-up; after, if the next leg is in reach; before letting go |
 | `IntervalJitter` | ±25 % | every errand interval is drawn this far either way |
 
 ### Snacks - `SnackErrand.cs`
@@ -164,7 +164,7 @@ NPC.Core's ([its reference](https://github.com/bytenull1/npc-core-inhl/blob/main
 | `SellSlotMargin` / `SellSlotGap` / `SellDropHeight` | 0.02 / 0.02 / 0.03 m | box slots in the zone: from its walls, from each other, above the floor or box below |
 | `SellMaxPlans` | 3 | boxes tried with a plan |
 | `SellLoadStandOffs` / `SellLoadReach` | 1.35 / 1.6 m / 1.8 m | loading, from the zone centre |
-| `SellLoadSeconds` / `SellSettleSeconds` | 1.5 s / 0.45 s | held in the zone until detected; settling |
+| `SellLoadSeconds` / `SellSettleSeconds` | 1.5 s / 1 s | held in the zone until detected; settling |
 | `SellWaitSeconds` | 20 s | for the gate to open, or you to step out |
 | `SellReopenedAfter` / `SellConfirmSeconds` | 1.5 s / 10 s | gate open again after this = failed; sale must happen within this |
 
@@ -202,12 +202,12 @@ See [items.md §5](items.md#5-idle-play). Walking up uses the shared item consta
 | `PlayFarMin` / `PlayFarMax` | 8 m / 25 m | far carry distance, no sight needed |
 | `PlayDropOut` / `PlayDropClear` / `PlayDropFlat` | 0.6 / 0.9 / 0.1 m | spot ahead of its node; clear distance; floor tolerance |
 | `PlayMachineClearance` | 1 m | keep-away from item zones and trash-can slots |
-| `PlayLiftSeconds` / `PlayAimSeconds` / `PlayAimAngle` | 0.25 / 1 s / 20° | hold before a throw; turn time; aim tolerance |
+| `PlayLiftSeconds` / `PlayAimSeconds` / `PlayAimAngle` | 0.5 / 1 s / 20° | hold before a throw; turn time; aim tolerance |
 | `PlayThrowSpeedMin` / `PlayThrowSpeedMax` / `PlayThrowUpSpeed` | 5 / 9 / 1.6 m/s | throw speed and upward tilt |
 | `PlayThrowClear` / `PlayThrowDirections` | 2.5 m / 8 | sweep length; directions tried |
 | `PlayThrowPlayerAngle` / `PlayThrowPlayerDist` | 35° / 8 m | never thrown toward you this close |
 | `PlayWatchSeconds` | 2 s | watching after a throw |
-| `PlayLowerSpeed` / `PlayLowerArrival` / `PlayLowerSeconds` | 1.4 m/s / 3 cm / 1.2 s | lowering a non-trash or near-machine item into place |
+| `PlayLowerSpeed` / `PlayLowerArrival` / `PlayLowerSeconds` | 0.8 m/s / 3 cm / 2 s | lowering a non-trash play item when its placement is obstructed or near a machine |
 
 ### Hiding - `BuddyBehaviour.cs`
 
