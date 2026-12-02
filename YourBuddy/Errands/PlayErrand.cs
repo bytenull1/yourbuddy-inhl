@@ -376,7 +376,7 @@ namespace YourBuddy
 
             CollectContainerContents(here, PlaySearchRadius + ContainerMargin);
             foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>()) PutAwayItems.UnionWith(detector.Items);
-            CollectMachineZones();
+            CollectMachineZones(collectContents: true);
 
             foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
             {
@@ -398,18 +398,46 @@ namespace YourBuddy
         /// Every item zone and trash can slot, grown by PlayMachineClearance. Nothing is picked up, put down
         /// or thrown into one. docs/items.md §5
         /// </summary>
-        private static void CollectMachineZones()
+        private static void CollectMachineZones(bool collectContents = false)
         {
             PlayMachineZones.Clear();
             foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>()) AddMachineZone(detector.gameObject);
             foreach (ItemDestroyer slot in SceneScan.ThisFrame<ItemDestroyer>()) AddMachineZone(slot.gameObject);
+            foreach (SellStation station in SceneScan.ThisFrame<SellStation>())
+            {
+                if (station == null || !station.isActiveAndEnabled) continue;
+
+                InstantItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
+                if (detector == null) continue;
+
+                if (collectContents) PutAwayItems.UnionWith(detector.GetItemsInZone());
+                if (GameInternals.SellStationAccess.GetDetectionBoxes(detector) is not { } boxes) continue;
+
+                Transform frame = detector.transform;
+                foreach (DetectionBox box in boxes)
+                {
+                    // Match the live scan's unscaled box, including its transformed center offset.
+                    Vector3 center = frame.position + frame.TransformVector(box.centerOffset).normalized * box.centerOffset.magnitude;
+                    Vector3 right = frame.right * box.size.x;
+                    Vector3 up = frame.up * box.size.y;
+                    Vector3 forward = frame.forward * box.size.z;
+                    AddMachineZone(new Bounds(center, new Vector3(
+                        Mathf.Abs(right.x) + Mathf.Abs(up.x) + Mathf.Abs(forward.x),
+                        Mathf.Abs(right.y) + Mathf.Abs(up.y) + Mathf.Abs(forward.y),
+                        Mathf.Abs(right.z) + Mathf.Abs(up.z) + Mathf.Abs(forward.z))));
+                }
+            }
         }
 
         private static void AddMachineZone(GameObject zone)
         {
             if (!zone.TryGetComponent(out Collider collider) || !collider.enabled) return;
 
-            Bounds bounds = collider.bounds;
+            AddMachineZone(collider.bounds);
+        }
+
+        private static void AddMachineZone(Bounds bounds)
+        {
             bounds.Expand(PlayMachineClearance * 2f);
             PlayMachineZones.Add(bounds);
         }

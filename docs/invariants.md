@@ -173,7 +173,8 @@ a suit within `PlayerNearSuitDist` (2 m) of you.
 
 ### the-buddy-sells-only-trash-boxes
 
-**Rule.** The buddy loads items permitted by the Items page (`TrashBoxes` by default).
+**Rule.** The buddy rechecks the Items filter before fetching or loading an item and before
+selling an item it loaded. The default filter allows trash boxes.
 It presses the sell button only when the player is outside the catch zone, the gate is fully open,
 and every buddy stands outside the zone. The station sells all sellable items in its zone. It presses with `Button.Interact(pilot)`,
 so the player is paid. The station completes the sale using its normal gate and item rules.

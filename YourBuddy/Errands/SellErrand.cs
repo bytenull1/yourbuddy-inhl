@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
@@ -26,6 +27,7 @@ namespace YourBuddy
         /// </summary>
         private const float SellRetrySeconds = 90f;
         private const float SellSearchRadius = 30f;
+        private const string SalePermissionChanged = "the Items page no longer allows selling it";
         /// <summary>
         /// A sell station further than this from the box is not carried to.
         /// </summary>
@@ -202,6 +204,16 @@ namespace YourBuddy
 
                 return new SellStationParts(station, detector, boxes[0], GameInternals.SellStationAccess.GetInstantDetector(station), gate, button);
             }
+        }
+
+        // Keep ownership across retries while an item Buddy loaded is still in the scene.
+        private static readonly ConditionalWeakTable<Grabbable, SellDeposit> Deposits = new();
+
+        private sealed class SellDeposit
+        {
+            internal SellStation? Station;
+
+            internal SellDeposit(Grabbable item) => item.OnGrabbed.AddListener(() => Station = null);
         }
 
         private readonly struct SellCandidate(Grabbable box, SellStationParts? loadedIn)
@@ -735,6 +747,7 @@ namespace YourBuddy
                     if (task.Parts.Encloses(task.Box) && Body.Hands.DistanceTo(task.DropPoint) < SellDropArrival)
                     {
                         Body.Hands.Release();
+                        Deposits.GetValue(task.Box, item => new SellDeposit(item)).Station = task.Parts.Station;
                         YourBuddyPlugin.Log.LogInfo("[ai] Loaded the trash box into the sell station");
                         task.Phase = SellPhase.Settle;
                         task.PhaseUntil = Time.time + SellSettleSeconds;
@@ -788,7 +801,7 @@ namespace YourBuddy
                     // Settling, it has been let go on purpose.
                     if (task.Phase == SellPhase.Settle) return null;
 
-                    return NotInHands(task.Box);
+                    return NotInHands(task.Box) ?? (IsSellTarget(task.Box) ? null : SalePermissionChanged);
                 default:
                     // Any box still in the cage is worth the walk, since PressButton re-seats one the
                     // station has not listed. All of them gone is not.
@@ -922,6 +935,16 @@ namespace YourBuddy
                 : Body.AnotherBuddyWhere(parts.Covers) ? "the other buddy to step out of it"
                 : null;
             if (!WaitForStation(task, waitingFor) || Body.Leg != task) return;
+
+            foreach (Grabbable item in parts.Detector.GetItemsInZone())
+            {
+                if (item == null || !item.CanSell || !item.Enabled ||
+                    !Deposits.TryGetValue(item, out SellDeposit? deposit) || deposit.Station != parts.Station ||
+                    IsSellTarget(item)) continue;
+
+                End(task, $"leaving '{ItemLabelOf(item)}' in the sell station because {SalePermissionChanged}", SellRetrySeconds);
+                return;
+            }
 
             run.CashBefore = player.CashSystem.Cash;
             run.PressedAt = Time.time;
@@ -1186,8 +1209,12 @@ namespace YourBuddy
         /// TakeBlocker, except that until it is picked up a box whose room is merely unloaded is still worth
         /// the walk. In reach, the buddy loads it. docs/items.md#4-selling-trash-boxes
         /// </summary>
-        private string? FetchBlocker(Grabbable box, bool beforePickUp) =>
-            beforePickUp && InUnloadedRoom(box) ? null : TakeBlocker(box);
+        private string? FetchBlocker(Grabbable box, bool beforePickUp)
+        {
+            if (box != null && !IsSellTarget(box)) return SalePermissionChanged;
+
+            return beforePickUp && InUnloadedRoom(box) ? null : TakeBlocker(box);
+        }
 
         /// <summary>
         /// Puts `next` in hand as the current leg, walking to it when it is not already in reach.

@@ -150,6 +150,8 @@ a `SellTask`.
 6. **Button leg:** terminal reach (stand points 0.8–1.4 m, reach 1.6 m), outside the station. Press
    only if ([the-buddy-sells-only-trash-boxes](invariants.md#the-buddy-sells-only-trash-boxes)):
    - at least one run item is still in the cage (`SellRun.InCage`);
+   - the Items page still allows the items Buddy loaded. If a category was switched off,
+     Buddy leaves that load in place. Picking up an item yourself returns it to player control;
    - the gate is fully open, **you are not in the catch zone** and no other buddy stands in the zone
      (waits up to 20 s);
    - then `Button.Interact(pilot)` - your press, your money.
@@ -240,7 +242,7 @@ offer.
    With no spot for a carry, it throws instead:
    - **Carry nearby** (`CarryNear`), 3–6 m. The spot: 0.6 m in front of an active node on the buddy's
      level, knee height clear to 0.9 m, floor within 0.1 m of the node's (not onto a step or table),
-     not beside a machine, and **in sight of where the item lay** (so the same room).
+     clear of machine zones, including the space the sell station scans, and **in sight of where the item lay** (so the same room).
    - **Carry to another room** (`CarryFar`), 8–25 m. The same test **without** the sight line, so the
      graph can route the item out of the room.
    - **Throw** across the room. Hold 0.5 s, turn to the throw direction, let go at 5–9 m/s tilted up
