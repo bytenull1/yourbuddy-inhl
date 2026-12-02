@@ -123,20 +123,20 @@ loads as many boxes as the zone takes and presses once, then loads again for the
 the station, the `Queue` to fetch, the `Loaded` list, its `Capacity` and the `Current` box; each leg is
 a `SellTask`.
 
-1. **Candidates.** Any item allowed by the sell filter (`TrashBoxes` by default; `Pipes`, `PlantHarvests`
-   and `Ores` opt-in) with `CanSell`, not in hands,
-   within `SellSearchRadius` flat, reachable, on the buddy's vessel, not in a container or other
-   machine. An eligible item **already in a sell station** counts too - it just needs the button.
-   "Already in" (`SellStationParts.HasBox`) means listed by the station's live sale scan **or**
-   centered inside the detection volume. A loose item needs a station within `SellStationRadius` -
-   one whose room is switched off counts (see Unloaded rooms).
+1. **Candidates.** Nearby sellable items on the buddy's vessel are either loose and allowed by the
+   sell filter, or already loaded into a sell station. Items in hands, containers or other machines
+   are excluded. "Already in" (`SellStationParts.HasBox`) means listed by the station's live sale scan
+   or centered inside the detection volume. A loose item needs a station within `SellStationRadius`.
+   A station whose room is switched off counts (see Unloaded rooms).
 2. **The run** (`BuildSellRun`): the chosen item plus every other candidate for the same station.
    Items already inside go straight into `Loaded`. One load is capped by `SellMaxBoxes` (4;
    `SellMaxBoxesTransit` (2) at the Oxygen, Solar and Fuel stations, whose sales area is smaller) and
    by the room left in the zone (`SellZoneMaxItems`); the rest stay queued for the next load.
 3. **Before setting off:** both the
    load point and the button have a reach node with a stand point **outside** the station.
-4. **Box leg**, up close like tidying: 0.5 s, `PickUp`. Big items are held clear of the body.
+4. **Box leg:** check the filter just before picking up a loose item
+   ([sell invariant](invariants.md#the-buddy-sells-only-trash-boxes)). A previously loaded item can
+   be repositioned within the sale run. Big items are held clear of the body.
    `PickUp` calls `Grabbable.AwakeNearItems` (as the game does when the player takes an item): resting
    items are kinematic, so whatever lay on the box would hover instead of falling. That call only covers the
    item's own detector zone, so `WakeStackedOn` also wakes, body included, everything lying on the box's
@@ -150,8 +150,6 @@ a `SellTask`.
 6. **Button leg:** terminal reach (stand points 0.8–1.4 m, reach 1.6 m), outside the station. Press
    only if ([the-buddy-sells-only-trash-boxes](invariants.md#the-buddy-sells-only-trash-boxes)):
    - at least one run item is still in the cage (`SellRun.InCage`);
-   - the Items page still allows the items Buddy loaded. If a category was switched off,
-     Buddy leaves that load in place. Picking up an item yourself returns it to player control;
    - the gate is fully open, **you are not in the catch zone** and no other buddy stands in the zone
      (waits up to 20 s);
    - then `Button.Interact(pilot)` - your press, your money.

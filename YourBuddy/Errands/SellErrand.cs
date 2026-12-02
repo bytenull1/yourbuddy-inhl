@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
@@ -204,16 +203,6 @@ namespace YourBuddy
 
                 return new SellStationParts(station, detector, boxes[0], GameInternals.SellStationAccess.GetInstantDetector(station), gate, button);
             }
-        }
-
-        // Keep ownership across retries while an item Buddy loaded is still in the scene.
-        private static readonly ConditionalWeakTable<Grabbable, SellDeposit> Deposits = new();
-
-        private sealed class SellDeposit
-        {
-            internal SellStation? Station;
-
-            internal SellDeposit(Grabbable item) => item.OnGrabbed.AddListener(() => Station = null);
         }
 
         private readonly struct SellCandidate(Grabbable box, SellStationParts? loadedIn)
@@ -562,7 +551,7 @@ namespace YourBuddy
         private void Begin(SellTask task, NavPath? plan) => Begin(task, plan, SellCheckInterval, "on the way to " + task.Name);
 
         /// <summary>
-        /// Trash boxes near the buddy, nearest first, lying about or already loaded into a sell station.
+        /// Sellable items near the buddy, either eligible for pickup or already loaded into a sell station.
         /// Never one in a container, in hands, or loaded into another machine.
         /// </summary>
         private void CollectSellCandidates(out int skipped)
@@ -595,7 +584,8 @@ namespace YourBuddy
 
             foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
             {
-                if (!IsSellTarget(item) || PutAwayItems.Contains(item) || TakeBlocker(item) != null) continue;
+                if (item == null || !item.CanSell || !item.Enabled ||
+                    PutAwayItems.Contains(item) || TakeBlocker(item) != null) continue;
 
                 Vector3 point = ItemTop(item);
                 if (!InReachBand(point, here, floorY, SellSearchRadius) || !Body.OnMyVessel(item.transform)) continue;
@@ -612,7 +602,8 @@ namespace YourBuddy
                         if (parts.Encloses(item)) loadedIn = parts;
                     }
                 }
-                SellCandidates.Add(new SellCandidate(item, loadedIn));
+                if (loadedIn != null || IsSellTarget(item))
+                    SellCandidates.Add(new SellCandidate(item, loadedIn));
             }
             PutAwayItems.Clear();
 
@@ -712,6 +703,11 @@ namespace YourBuddy
 
                     if (task.Leg == SellLeg.Box)
                     {
+                        if (!task.Run.Reseated.Contains(task.Box) && !IsSellTarget(task.Box))
+                        {
+                            AbandonBox(task, SalePermissionChanged, 0f);
+                            return Vector3.zero;
+                        }
                         if (!Body.Hands.PickUp(task.Box))
                         {
                             AbandonBox(task, "leaving the trash box - I could not pick it up", SellSkipSeconds);
@@ -747,7 +743,6 @@ namespace YourBuddy
                     if (task.Parts.Encloses(task.Box) && Body.Hands.DistanceTo(task.DropPoint) < SellDropArrival)
                     {
                         Body.Hands.Release();
-                        Deposits.GetValue(task.Box, item => new SellDeposit(item)).Station = task.Parts.Station;
                         YourBuddyPlugin.Log.LogInfo("[ai] Loaded the trash box into the sell station");
                         task.Phase = SellPhase.Settle;
                         task.PhaseUntil = Time.time + SellSettleSeconds;
@@ -801,7 +796,7 @@ namespace YourBuddy
                     // Settling, it has been let go on purpose.
                     if (task.Phase == SellPhase.Settle) return null;
 
-                    return NotInHands(task.Box) ?? (IsSellTarget(task.Box) ? null : SalePermissionChanged);
+                    return NotInHands(task.Box);
                 default:
                     // Any box still in the cage is worth the walk, since PressButton re-seats one the
                     // station has not listed. All of them gone is not.
@@ -935,16 +930,6 @@ namespace YourBuddy
                 : Body.AnotherBuddyWhere(parts.Covers) ? "the other buddy to step out of it"
                 : null;
             if (!WaitForStation(task, waitingFor) || Body.Leg != task) return;
-
-            foreach (Grabbable item in parts.Detector.GetItemsInZone())
-            {
-                if (item == null || !item.CanSell || !item.Enabled ||
-                    !Deposits.TryGetValue(item, out SellDeposit? deposit) || deposit.Station != parts.Station ||
-                    IsSellTarget(item)) continue;
-
-                End(task, $"leaving '{ItemLabelOf(item)}' in the sell station because {SalePermissionChanged}", SellRetrySeconds);
-                return;
-            }
 
             run.CashBefore = player.CashSystem.Cash;
             run.PressedAt = Time.time;
@@ -1169,7 +1154,7 @@ namespace YourBuddy
                     if (!run.Loaded.Contains(box)) run.Loaded.Add(box);
                     continue;
                 }
-                string? blocker = FetchBlocker(box, true);
+                string? blocker = IsSellTarget(box) ? FetchBlocker(box, true) : SalePermissionChanged;
                 if (blocker != null)
                 {
                     YourBuddyPlugin.Log.LogInfo($"[ai] Selling: leaving the trash box at {box.transform.position:0.0} out of this run - {blocker}");
@@ -1209,12 +1194,8 @@ namespace YourBuddy
         /// TakeBlocker, except that until it is picked up a box whose room is merely unloaded is still worth
         /// the walk. In reach, the buddy loads it. docs/items.md#4-selling-trash-boxes
         /// </summary>
-        private string? FetchBlocker(Grabbable box, bool beforePickUp)
-        {
-            if (box != null && !IsSellTarget(box)) return SalePermissionChanged;
-
-            return beforePickUp && InUnloadedRoom(box) ? null : TakeBlocker(box);
-        }
+        private string? FetchBlocker(Grabbable box, bool beforePickUp) =>
+            beforePickUp && InUnloadedRoom(box) ? null : TakeBlocker(box);
 
         /// <summary>
         /// Puts `next` in hand as the current leg, walking to it when it is not already in reach.

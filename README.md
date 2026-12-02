@@ -98,8 +98,8 @@ every buddy shares them. A refill starts at 30% and stops at 80%. In the console
 
 **Item rules.** In the window, **Items** lets you choose what Buddy tidies or sells. These choices are
 stored with your game, like Resources. **Defaults** restores disposable trash, empty packaging and trash boxes.
-Useful supplies (uneaten food, seeds, non-empty fuel/O2/energy containers, medkits, repair kits, tools and
-suits) are always protected.
+Buddy leaves useful supplies such as food, charged cells, tools and suits out of its tidy and sell
+pickup queues. A sell station processes all sellable items already loaded into it.
 
 **Doors.** The buddy only uses codes you gave it, and only on keypads whose own code matches; the window tells you straight away whether a code opens any door it knows about. Codes are saved with your game. It plans a route around doors it cannot open, and if there is no other way, it waits for you.
 

@@ -173,8 +173,9 @@ a suit within `PlayerNearSuitDist` (2 m) of you.
 
 ### the-buddy-sells-only-trash-boxes
 
-**Rule.** The buddy rechecks the Items filter before fetching or loading an item and before
-selling an item it loaded. The default filter allows trash boxes.
+**Rule.** The Items filter controls the pickup queue. The buddy checks it again immediately
+before picking up a loose item for transport. Once picked up, the item can be carried to the
+station and sold. The default filter allows trash boxes.
 It presses the sell button only when the player is outside the catch zone, the gate is fully open,
 and every buddy stands outside the zone. The station sells all sellable items in its zone. It presses with `Button.Interact(pilot)`,
 so the player is paid. The station completes the sale using its normal gate and item rules.
@@ -182,8 +183,8 @@ so the player is paid. The station completes the sale using its normal gate and 
 **Why.** `SellStation.Sell` sells everything in the zone and kills a player standing inside. A body
 under the gate trips its `AntiCrasher` and the sale silently fails.
 
-**Enforced in.** `SellErrand.PressButton`, `TryStart` and
-`SellTask.StandAllowed`.
+**Enforced in.** `SellErrand.CollectSellCandidates`, `TryNextBox`, `Approach`,
+`PressButton` and `SellTask.StandAllowed`.
 
 ### tidy-permission-applies-at-the-slot
 
