@@ -107,7 +107,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
 
     images = commands.add_parser("images", help="export Texture2D PNGs and English.json")
-    images.add_argument("data", type=Path, help="Isolated Inhale_Data directory")
+    images.add_argument("data", type=Path, help="Unity data directory containing level1 and the game assets")
     images.add_argument("output", type=Path, help="private output directory")
 
     model = commands.add_parser("model", help="export a static mesh with base-color materials")
