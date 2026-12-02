@@ -24,6 +24,8 @@ station cell or buys one. A cell aboard he failed to reach in the last minute do
 report with its price. Existing supplies are preferred; closed containers are not opened.
 Buddy buys from in front of the shop: he walks up to its outlet and does not stand at its side
 or back, where he would run into the machine.
+If the supply or storage check takes several frames, Buddy keeps his place at the shop.
+He finishes checking for loose cells before continuing the storage check for the shop product.
 When a refill is due, the cell it recovers or buys goes straight into the loader; otherwise
 it is stored aboard as a spare.
 A run brings back one cell. Every purchase must fit both the remaining allowance and the

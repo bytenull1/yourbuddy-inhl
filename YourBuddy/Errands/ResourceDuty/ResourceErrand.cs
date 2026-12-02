@@ -43,6 +43,7 @@ namespace YourBuddy
 
         // One reach plan a frame (docs/behaviour.md §3): set when this frame's plan is spent.
         private bool planLater;
+        private bool cellStoragePending;
         private float parkedAt = -1f;
         private readonly List<ReachMemo> reachMemo = [];
 
@@ -373,6 +374,7 @@ namespace YourBuddy
 
         private bool FindCell()
         {
+            cellStoragePending = false;
             if (planLater) return false;
             if (Time.time >= stagedRefresh)
             {
@@ -407,14 +409,19 @@ namespace YourBuddy
                 Body.LoadRoomOf(candidate.transform);
                 Grabbable item = candidate.GetComponent<Grabbable>();
                 if (Items.TakeBlocker(item, Body.Hands.Item) != null) continue;
+                Leg fetch = new(this, Items.ItemTop(item), candidate.transform, Phase.Fetch);
+                if (Remembered(fetch) == false) continue;
                 if (NeedsStorage)
                 {
                     StorageResult room = Storage.Check(item);
-                    // The storage scan goes on next frame; another cell would not get further.
-                    if (room == StorageResult.Pending) return false;
+                    if (room == StorageResult.Pending)
+                    {
+                        cellStoragePending = true;
+                        return false;
+                    }
                     if (room == StorageResult.None) continue;
                 }
-                if (Plan(new Leg(this, Items.ItemTop(item), candidate.transform, Phase.Fetch), true))
+                if (Plan(fetch, true))
                 {
                     cell = candidate;
                     return true;
@@ -805,17 +812,24 @@ namespace YourBuddy
             if (product == null || !product.TryGetComponent(out ResourceContainer prefab) || prefab.Type != ResourceKinds.Type(kind) || (!restocking && !Fits(prefab)) ||
                 !ResourceDuty.Settings.CanBuy(Rule, product.BuyPrice, player.CashSystem.Cash)) return Stop("purchase permission or funds changed");
             if (restocking && (ShipStock(kind) >= stockGoal || PurchasesLeft <= 0)) return Stop("restock quantity reached");
-            // A cell may have appeared while Buddy walked to the shop; recheck before spending.
-            stagedRefresh = 0f;
-            if (FindCell()) return Vector3.zero;
-            // The recheck waits for next frame's plan; nothing is spent meanwhile.
-            if (planLater) return Vector3.zero;
+            if (!leg.LooseSupplyChecked)
+            {
+                // A cell may have appeared while Buddy walked to the shop.
+                stagedRefresh = 0f;
+                if (FindCell() || cellStoragePending || planLater) return Vector3.zero;
+                leg.LooseSupplyChecked = true;
+            }
             if (!ResourceDuty.Settings.CanBuy(Rule, product.BuyPrice, player.CashSystem.Cash))
                 return Stop("no more cells affordable within your limits");
-            if (NeedsStorage && Storage.Check(product) != StorageResult.Found)
+            if (NeedsStorage)
             {
-                if (BeginSearch()) return Vector3.zero;
-                return Stop("no clear storage route; purchase cancelled before spending");
+                StorageResult room = Storage.Check(product);
+                if (room == StorageResult.Pending)
+                {
+                    ResourceDuty.Trace("Checking ship storage before buying.", "purchase storage");
+                    return Vector3.zero;
+                }
+                if (room == StorageResult.None) return Stop("no clear storage route; purchase cancelled before spending");
             }
             beforePurchase.Clear();
             foreach (ResourceContainer existing in SceneScan.ThisFrame<ResourceContainer>())
@@ -894,6 +908,7 @@ namespace YourBuddy
             internal readonly Phase Stage = stage;
             internal Shop? Shop;
             internal int Product;
+            internal bool LooseSupplyChecked;
             internal float InsertUntil;
             internal Transform? Floor;
             internal Vector3 FloorPoint;

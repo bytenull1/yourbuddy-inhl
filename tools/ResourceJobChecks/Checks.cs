@@ -472,9 +472,17 @@ public sealed class Checks(ITestOutputHelper output)
             "a cell moved a metre since planning is not picked up");
 
         // Purchases: a due refill with no cell anywhere buys one at x 0's shop for 750.
-        (ResourceErrand Job, IErrandBody Body, Shop Shop) Shopping()
+        (ResourceErrand Job, IErrandBody Body, Shop Shop) Shopping(bool spare = false)
         {
             Calm();
+            if (spare)
+            {
+                ship.OxygenManager.Value = 100;
+                BoxCollider floor = new() { transform = new() };
+                ResourceStorage.Spots = [new(3, 0, 0), new(4, 0, 0)];
+                ResourceStorage.Floor = _ => floor;
+                ResourceStorage.IsClear = true;
+            }
             Grabbable sold = new() { transform = new() };
             ResourceContainer soldCell = new() { transform = sold.transform, Type = ResourceType.Oxygen };
             soldCell.Components[typeof(Grabbable)] = sold;
@@ -497,6 +505,34 @@ public sealed class Checks(ITestOutputHelper output)
             if (NpcPlayer.Pilot == null) throw new InvalidOperationException("no pilot");
             return NpcPlayer.Pilot;
         }
+
+        var waitingShop = Shopping(spare: true);
+        Grabbable productAtShop = (waitingShop.Shop.Items ?? throw new InvalidOperationException("no shop stock"))[0];
+        NpcHands.Measured[productAtShop.gameObject] = new Bounds { extents = Vector3.one * .4f, size = Vector3.one * .8f };
+        Grabbable blockedItem = new() { transform = new() { position = new(2, 0, 0) } };
+        ResourceContainer blockedCell = new() { transform = blockedItem.transform, Type = ResourceType.Oxygen };
+        blockedCell.Components[typeof(Grabbable)] = blockedItem;
+        NpcVessels.Owners[blockedItem.transform] = "station";
+        SceneScan.Snapshot<ResourceContainer>.Items = [blockedCell];
+        waitingShop.Body.NearAt = leg => leg.Name != "resource cell";
+        waitingShop.Body.FailAt = leg => leg.Name == "resource cell" ? "door shut" : null;
+        ResourceStorage.ClearAt = (p, item) => item == blockedItem.transform || p.x == 4;
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(waitingShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && waitingShop.Body.Plans == 0 && waitingShop.Body.Leg?.Name == "resource shop",
+            "a pending loose-cell check keeps the shop leg and does not spend");
+        ResourceStorage.Probes = 2;
+        Time.frameCount++;
+        Step(waitingShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && waitingShop.Body.Plans == 1 && waitingShop.Body.Leg?.Name == "resource shop",
+            "a blocked loose cell gives way to the shop product's pending storage check");
+        ResourceStorage.Probes = 1;
+        Time.frameCount++;
+        Step(waitingShop.Body);
+        Check(Pilot().CashSystem.Cash == 250 && waitingShop.Body.Plans == 1 && waitingShop.Body.Leg?.Name == "resource shop",
+            "the shop resumes its own footprint check and buys once without reopening the loose-cell search");
+        waitingShop.Job.Cancel("check done");
 
         var front = Shopping();
         Check(front.Body.Leg?.StandAllowed(new(0, 0, 1)) == true && front.Body.Leg?.StandAllowed(new(.6f, 0, 1)) == true,
