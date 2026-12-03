@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// The Shipyard set pieces: Meat in the cryo room and BotTalk with its robot. docs/anomalies.md#meat
     /// </summary>
@@ -64,7 +66,7 @@ namespace YourBuddy
         private static ShipyardStation? DockedShipyard(out string why)
         {
             why = "";
-            ShipyardStation? station = Object.FindObjectOfType<ShipyardStation>();
+            ShipyardStation? station = Object.FindAnyObjectByType<ShipyardStation>();
             GameManager gm = GameManager.Instance;
             if (station != null && gm != null && station.Docker != null && station.Docker.DockedShip == gm.PlayerShip) return station;
 
@@ -182,7 +184,7 @@ namespace YourBuddy
         {
             doorways.Clear();
             Room? cryo = null;
-            foreach (Room room in Object.FindObjectsOfType<Room>(true))
+            foreach (Room room in Object.FindObjectsByType<Room>(FindObjectsInactive.Include))
             {
                 if (room != null && room.name == CryoRoomName) cryo = room;
             }

@@ -20,9 +20,11 @@ A new game is `SaveData.worldTime == 0` at `GameManager.Start` (`GameManager.cs:
 `CryoController.TrySpawnPlayer`: the player spawns at the first empty pod.
 
 `ShipyardStationParts/Content/YardCryo/YardCryoContent` holds five capsules, `CrioCapsule1`–`5`
-(x −10.24, z 25.55–28.80, yaw −90°). Only **`CrioCapsule2`** is a real pod (`CryoPod`,
-`CryoPodAnimator`). The others are props with a door nothing drives; 3–5 have an always-lit monitor,
-and `CrioCapsule1` is saved open. The real pod's animator slides the door to local z −0.061, then
+(x −10.24, z 25.55–28.80, yaw −90°). The player starts in **`CrioCapsule2`**. In v0.8.9 that
+is the only capsule with `CryoPod` and `CryoPodAnimator`. In build 6 of v0.9.0, capsules 3–5
+also have those components and start with their occupied displays on. `CrioCapsule1` is open.
+YourBuddy uses the nearest shut sibling with the same body mesh and door hierarchy. It opens the
+door visually and records the capsule in its sidecar. The pod animator slides the door to local z −0.061, then
 lifts it to y 1.08, each phase 1/0.8 s (`CryoPodAnimator.cs:85-113`). Capsules stand on a 0.62 m deck
 reached by stairs at its north end (bundled nodes #274–#276).
 

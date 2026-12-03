@@ -66,7 +66,6 @@ Never while the talk window is open, you are outside, the Breathless is within `
 | `BotTalk` | strange | docked at the Shipyard, you on the ship side, unseen | talks with the station's robot; looks round as you come, then runs off | see below |
 | `Bloody` | scary | out of your sight, 3 m+, no suit | its suit is spattered with blood; it goes about its day but takes no orders | see below |
 | `ClosetAmbush` | scary | out of your sight, 4 m+ | hides in a closet, jumps out with a shriek | see below |
-| `ShutDoors` | scary | you and it aboard, 2+ doors open | runs a round of the open doors, nearest next, shuts each behind itself, then hides in a closet | when you find it, see below |
 | `Meat` | scary | docked at the Shipyard, 8-60 m from its cryo room's door, unseen, no suit | bloody in the cryo room over raw meat and blood; stares when you open the door, runs when you step in, then vanishes | see below |
 | `Move` | scary | left on a station that is switched off; you aboard another station | turns up near you, out of your sight, and waits facing you; found, it says you left it | until you see it, at most 300 s |
 | `Pipe` | scary | out of your sight, 5-30 m, Follow or Wander, hands empty | comes up to you holding a bloody pipe, not answering; the moment you spot it, puts it down without a word | until you spot it, at most 120 s |
@@ -74,30 +73,28 @@ Never while the talk window is open, you are outside, the Breathless is within `
 | `Statue` | scary | 3-30 m, Follow or Wander | follows you, but only while you are not looking; freezes, staring, when you do | 50-90 s, once unseen |
 | `Stalker` | extreme | out of your sight, no suit | `Bloody` and `Statue` together, with up to `StalkerSounds` (3) different sounds at your back; ignores you; opens pin-code doors without the code | 50-90 s, once unseen |
 | `BehindYou` | extreme | out of your sight, 6 m+ | vanishes, then stands right behind you with a `Creature` sound, silent; its line comes [later](#3-what-it-says) | when you turn round, or 15 s |
-| `UnderTheSuit` | extreme | no suit | as `Smile`: raw flesh where the suit was, a face behind the glass | see below |
-| `Sleeper` | extreme | you and it aboard your ship, it in Follow or Wander within 25 m, you 8 m+ from its capsule | its cryo capsule is shut again; walk up to it and it opens on the buddy, asleep inside, while it follows you all the same | see below |
+| `Skinless` | extreme | no suit | as `Smile`: raw flesh where the suit was, a face behind the glass | see below |
 
-`Whisper`, `Noises`, `Pipe`, `Statue`, `Stalker`, `Smile` and `UnderTheSuit` need it with you: on your
+`Whisper`, `Noises`, `Pipe`, `Statue`, `Stalker`, `Smile` and `Skinless` need it with you: on your
 vessel, or your ship docked at the station it is on, or the other way round (`DockedTogether`, from
 `Autopilot.DockedStation`). Docked, it walks to you through the hatch. Undocked, a buddy on another vessel is
-parked or far away. `Sleeper` and `ShutDoors` need you both aboard your ship.
+parked or far away.
 
 An order, or a task you give it, ends most of them. It does not end:
 
 - `Vanish`, `Stalker`, `BehindYou`, `Bloody`, `Meat` and `Pipe`: it is not listening. These, `Statue` and `BotTalk`
   refuse the talk window and every order and task, from the window or the console (`IgnoresYou`).
-- `Smile`, `UnderTheSuit` and `Sleeper`: they play out elsewhere or on its looks. It answers
-  and obeys as usual, and they go on.
+- `Smile` and `Skinless`: they play out on its looks. It answers and obeys as usual, and they go on.
 
 Each row of the catalogue (`Anomalies.All`) carries these as `AnomalyTraits`: `IgnoresYou`, `Deaf` (not
-listening), `Background` (those three and the blood), `Lasting` (counts unseen, [below](#once-per-save)) and
+listening), `Background` (those two and the blood), `Lasting` (counts unseen, [below](#once-per-save)) and
 `OwnCue` (witnessed only at its own moment).
 
-Fear ends any of them but a vanish, the blood and those three
+Fear ends any of them but a vanish, the blood and those two
 ([fear-owns-the-buddy](invariants.md#fear-owns-the-buddy)). Bad air ends every one of them, a vanish too:
 it comes back at once, out of your sight if it can. A running anomaly keeps the
 decider standing down, except those that live in the background (`AnomalyInBackground`: the blood before
-it runs off, and the three).
+it runs off, and the two).
 
 The `Stalker` sets NPC.Core's `NpcAgent.KnowsEveryCode` while it runs: a pin-code door you shut behind
 you does not stop it. No code is learned, and `Locked` doors still stop it.
@@ -107,12 +104,11 @@ you does not stop it. No code is learned, and `Locked` doors still stop it.
 Every kind happens once in a save. Every spoken line, fake order and wrong name is used once per save
 too; with a pool used up, `Move` and `BehindYou` stay silent.
 
-`AnomalyMemory` holds both lists. They go into the `.buddy` sidecar with every save, and a load reads
-them back; a new game, or a save without a sidecar, starts clean. A kind nobody saw, that left
-nothing behind, is forgotten when it ends and may come again: a flicker you never looked at, a capsule you
-never looked into. `Meat`, `Pipe` and `Move` always count, for the meat, the pipe and the buddy are
-where they were left. `buddy_anomaly <kind>` plays a kind whatever the memory says; `buddy_anomaly forget`
-clears it.
+`AnomalyMemory` holds both lists. They go into the `.buddy` sidecar with every save. On load, an older
+`UnderTheSuit` entry counts as `Skinless`. A new game or a save without a sidecar starts clean.
+An unseen anomaly that leaves nothing behind, such as a flicker you never looked at, may happen again.
+`Meat`, `Pipe` and `Move` always count, for the meat, the pipe and the buddy are where they were left.
+`buddy_anomaly <kind>` plays a kind whatever the memory says. `buddy_anomaly forget` clears the memory.
 
 ### Vanish
 
@@ -306,13 +302,13 @@ controller for `TeleportTo` and no `OriginToFeet` yet; the feet offset comes fro
 
 Orders end it, as most do.
 
-### Smile and UnderTheSuit
+### Smile and Skinless
 
 Armed, it waits up to `FlickerWaitSeconds` (240 s) for you to look it in the face: its head within
 `FlickerLookAngle` (25°) of the middle of your view, `FlickerMinDist`..`Max` (1.5-7 m) away, in sight,
 and it facing you within `FlickerFacingAngle` (50°). Then its skin flickers for a blink and it is itself
 again. `Smile`: on 0.2 s, off 0.12 s, on 0.12 s - a smile drawn in blood on the visor: arched eyes and
-a curved mouth. `UnderTheSuit`: on 0.12 s - raw muscle where the suit was, a grey face with
+a curved mouth. `Skinless`: on 0.12 s - raw muscle where the suit was, a grey face with
 hollow eyes pressed behind the glass. Your stress, a little.
 
 The look is what it wears now (`BuddyGore.Overlaid`) with an embedded overlay painted over it, at the
@@ -320,47 +316,6 @@ overlay's resolution: `FlickerSmile.png` (512 px) and `FlickerFlesh.png` (256 px
 atlas's layout. The visor's front is two texels wide and mirrored, so only an upscaled copy can hold a
 face, and every face on it is symmetric. They are painted from the player mesh and its
 UVs: each texel gets the colour of the 3D point it lands on. A suit going on ends it.
-
-### Sleeper
-
-The capsule it woke in on a new game ([game-model.md](game-model.md#the-cryo-room)) is shut again, its
-monitor on with a pulse, and a copy of the buddy (`BuddyDouble`, in its own colours) stands asleep
-inside, where it slept. The buddy itself keeps following you. It needs a capsule it woke in: a buddy
-spawned from the console or at the Shipyard has none. The capsule's door is opaque, so you cannot see in:
-it opens for you.
-
-| Step | What happens | Next |
-|---|---|---|
-| asleep | the capsule waits, shut | you come within `SleeperOpenDist` (2.5 m) of the sleeper's head, it within `SleeperOpenAngle` (60°) of your view; or `SleeperWaitSeconds` (900 s) |
-| opening | the door opens as the buddy's did on waking, with the pod's sound | open |
-| found | your stress. The buddy stands still where it is, facing you | you see it, or `SleeperStareSeconds` (30 s) |
-| empty | once you have not looked at the sleeper for `SleeperGoneUnseenSeconds` (1 s) (within `SleeperSeeDist` 6 m and `SleeperLookAngle` 45°), it is gone and the capsule open and dark again | the end, once the buddy is seen too |
-
-The head is the top of the copy's drawn body. The capsule is the sight test's target, so its own walls never
-block the look. An end any other way, a load included, leaves the capsule open and empty: the sidecar
-keeps it open.
-
-### ShutDoors
-
-The open room doors aboard, airlocks, locked and password doors left out, at most `MaxDoors` (4),
-nearest to the buddy next. For each door it plans to a ground node past the doorway, on the side
-away from it, at least `DoorClearDist` (1.6 m) from the door, and hands the door to the agent with
-NPC.Core's `CloseBehind`. The
-agent shuts it once the buddy has walked through and is clear of the doorway, and waits while you stand
-in it ([close-only-what-you-walked-through](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#close-only-what-you-walked-through)).
-It runs, at flee speed, and never waits at a door: through one, it heads for the next, and the agent shuts
-the door behind it once it is clear. At the end of a pass it stands facing the last door for at most
-`DoorSettleSeconds` (3 s), until the closes still owed have landed. The agent never closes a door while the
-buddy is within its 1.4 m of it, so a stand is at least `DoorClearDist` from the door. The doorway's axis is whichever of the gate's own two walks clear both ways from
-its middle, `DoorPassDist` (1.6 m) out, else 1.1 m. A door it cannot plan through is skipped with a level-1 line naming it and why; a leg gives
-up after `DoorLegSeconds` (20 s). Once through the list it goes round again for the doors still open:
-up to `MaxDoorPasses` (2) passes. The end line names any
-door left open. `CloseBehind` arms each door afresh from where the buddy stands, so a close owed from an earlier
-walk cannot leave it waiting for a crossing that already happened the other way.
-
-The round done, it gets into a closet as [`ClosetAmbush`](#closetambush) does and waits there. Walking
-past does not bring it out: open the closet and it steps out in silence, your stress, no shriek. Nobody comes in
-`AmbushMaxSeconds` (240 s), it leaves. No closet it can reach, and it ends after the doors.
 
 ---
 

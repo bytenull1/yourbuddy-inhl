@@ -16,11 +16,7 @@ namespace YourBuddy
     internal sealed class SellErrand(IErrandBody body) : Errand(body)
     {
         /// <summary>
-        /// Grabbable.signature of what a full TrashCan drops (canSell, not canTrash).
-        /// </summary>
-        private const string TrashBoxSignature = "TRASH_BOX";
-        /// <summary>
-        /// Between looks for a trash box, and after a sale. Trash boxes are rare, so there is no config interval.
+        /// Between looks for sellable items, and after a sale. There is no config interval.
         /// </summary>
         private const float SellCheckInterval = 60f;
         private const float SellSkipSeconds = 600f;
@@ -30,6 +26,7 @@ namespace YourBuddy
         /// </summary>
         private const float SellRetrySeconds = 90f;
         private const float SellSearchRadius = 30f;
+        private const string SalePermissionChanged = "the Items page no longer allows selling it";
         /// <summary>
         /// A sell station further than this from the box is not carried to.
         /// </summary>
@@ -99,12 +96,28 @@ namespace YourBuddy
         /// <summary>
         /// A sell station, read once. Where items go, who would be caught inside, its gate and button.
         /// </summary>
-        private sealed class SellStationParts(SellStation station, ItemDetector detector, BoxCollider zone,
+        private sealed class SellStationParts(SellStation station, InstantItemDetector detector, DetectionBox zone,
                                               InstantItemDetector? catchZone, Gate gate, Space.Button button)
         {
             public readonly SellStation Station = station;
-            public readonly ItemDetector Detector = detector;
-            public readonly BoxCollider Zone = zone;
+            public readonly InstantItemDetector Detector = detector;
+            private readonly DetectionBox Zone = zone;
+
+            public Bounds ZoneBounds
+            {
+                get
+                {
+                    Transform t = Detector.transform;
+                    Vector3 size = Zone.size;
+                    Vector3 right = t.right * size.x;
+                    Vector3 up = t.up * size.y;
+                    Vector3 forward = t.forward * size.z;
+                    return new Bounds(LoadPoint, new Vector3(
+                        Mathf.Abs(right.x) + Mathf.Abs(up.x) + Mathf.Abs(forward.x),
+                        Mathf.Abs(right.y) + Mathf.Abs(up.y) + Mathf.Abs(forward.y),
+                        Mathf.Abs(right.z) + Mathf.Abs(up.z) + Mathf.Abs(forward.z)));
+                }
+            }
             /// <summary>
             /// A player inside when the gate closes dies (SellStation.Sell). Null on a SellTerminal.
             /// </summary>
@@ -112,17 +125,17 @@ namespace YourBuddy
             public readonly Gate Gate = gate;
             public readonly Space.Button Button = button;
 
-            public bool Usable => Station != null && Station.isActiveAndEnabled && Zone != null && Button != null && Gate != null;
+            public bool Usable => Station != null && Station.isActiveAndEnabled && Detector != null && Button != null && Gate != null;
 
             /// <summary>
             /// Off only with its room's content, which StationBlocker loads again. Not an undocked station.
             /// </summary>
-            public bool Loadable => Station != null && Station.enabled && Zone != null && Items.Loadable(Station);
+            public bool Loadable => Station != null && Station.enabled && Detector != null && Items.Loadable(Station);
 
             /// <summary>
-            /// From the zone's transform, since a switched-off collider has empty bounds.
+            /// The center of the volume the game scans.
             /// </summary>
-            public Vector3 LoadPoint => Zone.transform.TransformPoint(Zone.center);
+            public Vector3 LoadPoint => Detector.transform.position + Detector.transform.TransformDirection(Zone.centerOffset);
 
             public Vector3 ButtonPoint => ColliderBounds(Button.gameObject, out Bounds bounds) ? bounds.center : Button.transform.position;
 
@@ -131,14 +144,14 @@ namespace YourBuddy
             /// </summary>
             public bool Covers(Vector3 point)
             {
-                Bounds bounds = Zone.bounds;
+                Bounds bounds = ZoneBounds;
                 const float clearance = SellPens.SellStationClearance;
                 return point.x > bounds.min.x - clearance && point.x < bounds.max.x + clearance &&
                        point.z > bounds.min.z - clearance && point.z < bounds.max.z + clearance &&
                        point.y > bounds.min.y - ReachTask.ReachHeight && point.y < bounds.max.y;
             }
 
-            public bool Holds(Grabbable item) => Detector.Items.Contains(item);
+            public bool Holds(Grabbable item) => Detector.GetItemsInZone().Contains(item);
 
             /// <summary>
             /// Boxes per press. SellMaxBoxes at the Shipyard, fewer at the transit stations, whose stations live
@@ -149,7 +162,7 @@ namespace YourBuddy
             /// <summary>
             /// Boxes still to fetch before the next press, MaxBoxes less what the zone already holds.
             /// </summary>
-            public int Room() => Mathf.Min(MaxBoxes, SellZoneMaxItems - Detector.Items.Count);
+            public int Room() => Mathf.Min(MaxBoxes, SellZoneMaxItems - Detector.GetItemsInZone().Count);
 
             private bool InShipyard()
             {
@@ -161,42 +174,34 @@ namespace YourBuddy
             }
 
             /// <summary>
-            /// The box stands in the cage whether or not the ItemDetector noticed it. Its list only
-            /// grows on a trigger crossing, and SellStation.Sell clears it outright. docs/items.md §4
+            /// Whether the center of the box is inside the cage. docs/items.md §4
             /// </summary>
-            private bool Encloses(Grabbable item)
+            public bool Encloses(Grabbable item)
             {
                 if (item == null) return false;
 
                 Vector3 point = ColliderBounds(item.gameObject, out Bounds bounds) ? bounds.center : item.transform.position;
-                return Zone.bounds.Contains(point);
+                return Detector.Contains(point);
             }
 
             /// <summary>
             /// Already the station's business, so never something to fetch. docs/items.md §4
             /// </summary>
-            public bool HasBox(Grabbable item) => Holds(item) || Encloses(item);
-
-            /// <summary>
-            /// Something SellStation.Sell would sell that is not a trash box, i.e. the player's own things.
-            /// </summary>
-            public Grabbable? OtherSellable()
-            {
-                foreach (Grabbable item in Detector.Items)
-                {
-                    if (item != null && item is { CanSell: true, Enabled: true } && item.Signature != TrashBoxSignature) return item;
-                }
-                return null;
-            }
+            public bool HasBox(Grabbable item) => Encloses(item) || Holds(item);
 
             public static SellStationParts? Read(SellStation station)
             {
-                ItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
+                InstantItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
                 Gate? gate = GameInternals.SellStationAccess.GetGate(station);
                 Space.Button? button = GameInternals.SellStationAccess.GetSellButton(station);
-                if (detector == null || gate == null || button == null || !detector.TryGetComponent(out BoxCollider zone)) return null;
+                if (detector == null || gate == null || button == null ||
+                    GameInternals.SellStationAccess.GetDetectionBoxes(detector) is not { Count: 1 } boxes) return null;
 
-                return new SellStationParts(station, detector, zone, GameInternals.SellStationAccess.GetInstantDetector(station), gate, button);
+                Vector3 forward = detector.transform.forward;
+                if (detector.transform.up.y < 0.9999f ||
+                    Mathf.Max(Mathf.Abs(forward.x), Mathf.Abs(forward.z)) < 0.9999f) return null;
+
+                return new SellStationParts(station, detector, boxes[0], GameInternals.SellStationAccess.GetInstantDetector(station), gate, button);
             }
         }
 
@@ -243,7 +248,7 @@ namespace YourBuddy
             public int Left => Queue.Count + (Current != null ? 1 : 0);
 
             /// <summary>
-            /// After a sale. Sell emptied the zone and its list, so the next load starts from nothing.
+            /// After a sale. The next load starts from an empty zone.
             /// </summary>
             public void NextLoad()
             {
@@ -258,9 +263,10 @@ namespace YourBuddy
             public int InZone()
             {
                 int count = 0;
+                List<Grabbable> detected = Parts.Detector.GetItemsInZone();
                 foreach (Grabbable box in Loaded)
                 {
-                    if (box != null && box.gameObject.activeInHierarchy && Parts.Holds(box)) count++;
+                    if (box != null && box.gameObject.activeInHierarchy && detected.Contains(box)) count++;
                 }
                 return count;
             }
@@ -279,7 +285,12 @@ namespace YourBuddy
                 return count;
             }
 
-            public static string Count(int boxes) => boxes == 1 ? "the trash box" : boxes + " trash boxes";
+            public static string Count(int items)
+            {
+                bool onlyBoxes = YourBuddyPlugin.ItemSettings.Sell == SellItemFilter.TrashBoxes;
+                if (onlyBoxes) return items == 1 ? "the trash box" : items + " trash boxes";
+                return items == 1 ? "the item" : items + " items";
+            }
         }
 
         /// <summary>
@@ -333,7 +344,9 @@ namespace YourBuddy
 
             public override string Name => Leg switch
             {
-                SellLeg.Box => "the trash box",
+                SellLeg.Box => Run.Current != null && Run.Current.Signature != ItemPolicy.TrashBoxSignature
+                    ? $"'{ItemLabelOf(Run.Current)}'"
+                    : "the trash box",
                 SellLeg.Load => "the sell station",
                 _ => "the sell station's button",
             };
@@ -388,8 +401,8 @@ namespace YourBuddy
 
             public override string Describe() => Leg switch
             {
-                SellLeg.Box => "fetching a trash box to sell",
-                SellLeg.Load => "carrying a trash box to the sell station",
+                SellLeg.Box => $"fetching {Name} to sell",
+                SellLeg.Load => $"carrying {Name} to the sell station",
                 _ => "selling " + SellRun.Count(Run.Loaded.Count),
             };
         }
@@ -414,7 +427,8 @@ namespace YourBuddy
                 CollectSellCandidates(out int skipped);
                 if (SellCandidates.Count == 0)
                 {
-                    report = $"there is no trash box within {SellSearchRadius:0}m" + (skipped > 0 ? $" ({skipped} I could not deal with lately)" : "");
+                    string noun = YourBuddyPlugin.ItemSettings.Sell == SellItemFilter.TrashBoxes ? "trash box" : "item to sell";
+                    report = $"there is no {noun} within {SellSearchRadius:0}m" + (skipped > 0 ? $" ({skipped} I could not deal with lately)" : "");
                     return Failed(report);
                 }
                 sellTry.Start(SellCandidates);
@@ -435,12 +449,6 @@ namespace YourBuddy
                     continue;
                 }
 
-                Grabbable? other = parts.OtherSellable();
-                if (other != null)
-                {
-                    sellTry.Failure = $"your '{ItemLabelOf(other)}' is in the sell station - I would sell it too";
-                    continue;
-                }
                 // Every box this station can take in one trip, since one press sells the lot. docs/items.md §4
                 SellRun run = BuildSellRun(parts, candidate.Box, sellTry.Items);
                 // Its zone is already as full as the buddy will make it, and nothing of ours is in it.
@@ -543,7 +551,7 @@ namespace YourBuddy
         private void Begin(SellTask task, NavPath? plan) => Begin(task, plan, SellCheckInterval, "on the way to " + task.Name);
 
         /// <summary>
-        /// Trash boxes near the buddy, nearest first, lying about or already loaded into a sell station.
+        /// Sellable items near the buddy, either eligible for pickup or already loaded into a sell station.
         /// Never one in a container, in hands, or loaded into another machine.
         /// </summary>
         private void CollectSellCandidates(out int skipped)
@@ -556,21 +564,28 @@ namespace YourBuddy
             Vector3 here = Here;
             float floorY = Body.FloorUnderBuddy().y;
 
+            Dictionary<Grabbable, SellStationParts> detectedAt = [];
             // A station whose room is off counts, since its room is loaded when a run uses it. docs/items.md §4
             foreach (SellStation station in AllStations())
             {
                 SellStationParts? parts = station != null ? SellStationParts.Read(station) : null;
-                if (parts != null && (parts.Usable || parts.Loadable)) SellStations.Add(parts);
+                if (parts == null || (!parts.Usable && !parts.Loadable)) continue;
+
+                SellStations.Add(parts);
+                if (!parts.Usable) continue;
+
+                foreach (Grabbable item in parts.Detector.GetItemsInZone()) detectedAt[item] = parts;
             }
             CollectContainerContents(here, SellSearchRadius + ContainerMargin);
             foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>())
             {
-                if (SellStationOf(detector) == null) PutAwayItems.UnionWith(detector.Items);
+                PutAwayItems.UnionWith(detector.Items);
             }
 
             foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
             {
-                if (item.Signature != TrashBoxSignature || !item.CanSell || PutAwayItems.Contains(item) || TakeBlocker(item) != null) continue;
+                if (item == null || !item.CanSell || !item.Enabled ||
+                    PutAwayItems.Contains(item) || TakeBlocker(item) != null) continue;
 
                 Vector3 point = ItemTop(item);
                 if (!InReachBand(point, here, floorY, SellSearchRadius) || !Body.OnMyVessel(item.transform)) continue;
@@ -580,12 +595,15 @@ namespace YourBuddy
                     skipped++;
                     continue;
                 }
-                SellStationParts? loadedIn = null;
-                foreach (SellStationParts parts in SellStations)
+                if (!detectedAt.TryGetValue(item, out SellStationParts? loadedIn))
                 {
-                    if (parts.HasBox(item)) loadedIn = parts;
+                    foreach (SellStationParts parts in SellStations)
+                    {
+                        if (parts.Encloses(item)) loadedIn = parts;
+                    }
                 }
-                SellCandidates.Add(new SellCandidate(item, loadedIn));
+                if (loadedIn != null || IsSellTarget(item))
+                    SellCandidates.Add(new SellCandidate(item, loadedIn));
             }
             PutAwayItems.Clear();
 
@@ -594,15 +612,6 @@ namespace YourBuddy
         }
 
         private static SellStation[] AllStations() => SceneSweeps.Cached(ref _allStations, ref _allStationsAt, SellStationRescan);
-
-        private static SellStationParts? SellStationOf(ItemDetector detector)
-        {
-            foreach (SellStationParts parts in SellStations)
-            {
-                if (parts.Detector == detector) return parts;
-            }
-            return null;
-        }
 
         private SellStationParts? NearestSellStation(Vector3 from, out string? failure)
         {
@@ -694,6 +703,11 @@ namespace YourBuddy
 
                     if (task.Leg == SellLeg.Box)
                     {
+                        if (!task.Run.Reseated.Contains(task.Box) && !IsSellTarget(task.Box))
+                        {
+                            AbandonBox(task, SalePermissionChanged, 0f);
+                            return Vector3.zero;
+                        }
                         if (!Body.Hands.PickUp(task.Box))
                         {
                             AbandonBox(task, "leaving the trash box - I could not pick it up", SellSkipSeconds);
@@ -725,11 +739,9 @@ namespace YourBuddy
                     break;
                 case SellPhase.Hold:
                     Body.Hands.Turn(task.DropRotation);
-                    // Listed from the first touch of the zone's edge. Let go only at the drop point, or
-                    // the box can rest across the edge, under the closing gate's AntiCrasher.
-                    if (task.Parts.Holds(task.Box) && Body.Hands.DistanceTo(task.DropPoint) < SellDropArrival)
+                    // The live detector sees the item only after Release restores its colliders.
+                    if (task.Parts.Encloses(task.Box) && Body.Hands.DistanceTo(task.DropPoint) < SellDropArrival)
                     {
-                        // Its colliders are already on, so the zone keeps it.
                         Body.Hands.Release();
                         YourBuddyPlugin.Log.LogInfo("[ai] Loaded the trash box into the sell station");
                         task.Phase = SellPhase.Settle;
@@ -743,6 +755,12 @@ namespace YourBuddy
                     return Vector3.zero;
                 case SellPhase.Settle:
                     if (Time.time < task.PhaseUntil) break;
+
+                    if (!task.Parts.Holds(task.Box))
+                    {
+                        AbandonBox(task, "the trash box fell out of the sell station", SellRetrySeconds);
+                        return Vector3.zero;
+                    }
 
                     // Loaded. Fetch the next box, or press for the lot once the zone is full. docs/items.md §4
                     if (task.Run.Current != null) task.Run.Loaded.Add(task.Run.Current);
@@ -776,7 +794,7 @@ namespace YourBuddy
                            MovedBlocker(ItemTop(task.Box), task.TargetPoint);
                 case SellLeg.Load:
                     // Settling, it has been let go on purpose.
-                    if (task.Phase == SellPhase.Settle) return task.Parts.Holds(task.Box) ? null : "it fell out of the sell station";
+                    if (task.Phase == SellPhase.Settle) return null;
 
                     return NotInHands(task.Box);
                 default:
@@ -795,52 +813,19 @@ namespace YourBuddy
         /// </summary>
         private bool LoadPlacement(SellTask task, out Vector3 point, out Quaternion rotation)
         {
-            Bounds zone = task.Parts.Zone.bounds;
-            Vector3 size = BoxSize(task.Box);
-            // Long side along x (yaw 0) or z (yaw 90), whichever fits more boxes in the zone.
-            int cellsX = Mathf.FloorToInt((zone.size.x - 2f * SellSlotMargin + SellSlotGap) / (size.x + SellSlotGap));
-            int cellsZ = Mathf.FloorToInt((zone.size.z - 2f * SellSlotMargin + SellSlotGap) / (size.z + SellSlotGap));
-            int turnedX = Mathf.FloorToInt((zone.size.x - 2f * SellSlotMargin + SellSlotGap) / (size.z + SellSlotGap));
-            int turnedZ = Mathf.FloorToInt((zone.size.z - 2f * SellSlotMargin + SellSlotGap) / (size.x + SellSlotGap));
-            bool turned = turnedX * turnedZ > cellsX * cellsZ;
-            rotation = Quaternion.Euler(0f, turned ? 90f : 0f, 0f);
-            Vector3 footprint = turned ? new Vector3(size.z, size.y, size.x) : size;
-            int columns = turned ? turnedX : cellsX;
-            int rows = turned ? turnedZ : cellsZ;
-            int layers = Mathf.FloorToInt((zone.size.y + SellSlotGap) / (size.y + SellSlotGap));
-            point = default;
-            if (columns < 1 || rows < 1 || layers < 1) return false;
-
-            // Free of the boxes already in the zone, nearest to the buddy first (lowest layer, then the short reach).
             List<Bounds> taken = [];
             foreach (Grabbable other in task.Run.Loaded) AddTaken(taken, other, task.Box);
-            foreach (Grabbable other in task.Parts.Detector.Items) AddTaken(taken, other, task.Box);
+            foreach (Grabbable other in task.Parts.Detector.GetItemsInZone()) AddTaken(taken, other, task.Box);
 
-            float bestReach = float.MaxValue;
-            bool found = false;
-            for (int layer = 0; layer < layers && !found; layer++)
+            if (!ItemPolicy.TryFindSellSlot(
+                    task.Parts.ZoneBounds, BoxSize(task.Box), taken, Here,
+                    SellSlotMargin, SellSlotGap, SellDropHeight, out point, out float yaw))
             {
-                for (int column = 0; column < columns; column++)
-                {
-                    for (int row = 0; row < rows; row++)
-                    {
-                        Vector3 centre = new(
-                            zone.center.x + (column - (columns - 1) * 0.5f) * (footprint.x + SellSlotGap),
-                            zone.min.y + footprint.y * 0.5f + layer * (footprint.y + SellSlotGap) + SellDropHeight,
-                            zone.center.z + (row - (rows - 1) * 0.5f) * (footprint.z + SellSlotGap));
-                        Bounds slot = new(centre, footprint - Vector3.one * 0.02f);
-                        if (taken.Exists(other => other.Intersects(slot))) continue;
-
-                        float reach = FlatDistanceSq(centre, Here);
-                        if (reach >= bestReach) continue;
-
-                        bestReach = reach;
-                        point = centre;
-                        found = true;
-                    }
-                }
+                rotation = Quaternion.identity;
+                return false;
             }
-            return found;
+            rotation = Quaternion.Euler(0f, yaw, 0f);
+            return true;
         }
 
         private static void AddTaken(List<Bounds> taken, Grabbable other, Grabbable self)
@@ -851,16 +836,18 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// The box's own size, turned or not, from its collider scaled.
+        /// The item's own size, skipping trigger colliders and falling back to NpcHands.Extents while held
+        /// so non-box items (harvested plants, ores, pipes) keep their real footprint.
         /// </summary>
-        private static Vector3 BoxSize(Grabbable box)
+        private Vector3 BoxSize(Grabbable box)
         {
-            BoxCollider? collider = box.GetComponentInChildren<BoxCollider>();
-            if (collider != null)
+            foreach (BoxCollider collider in box.GetComponentsInChildren<BoxCollider>())
             {
+                if (collider.isTrigger) continue;
                 Vector3 scale = collider.transform.lossyScale;
                 return new Vector3(collider.size.x * Mathf.Abs(scale.x), collider.size.y * Mathf.Abs(scale.y), collider.size.z * Mathf.Abs(scale.z));
             }
+            if (Body.Hands.Item == box && Body.Hands.Extents.sqrMagnitude > 0.0001f) return Body.Hands.Extents * 2f;
             return ColliderBounds(box.gameObject, out Bounds bounds) ? bounds.size : new Vector3(0.375f, 0.1875f, 0.25f);
         }
 
@@ -901,12 +888,6 @@ namespace YourBuddy
                 End(task, "there is nobody to pay - the trash box stays loaded", 0f);
                 return;
             }
-            Grabbable? other = parts.OtherSellable();
-            if (other != null)
-            {
-                End(task, $"your '{ItemLabelOf(other)}' is in the sell station too - the trash box stays loaded, you sell", SellSkipSeconds);
-                return;
-            }
             SellRun run = task.Run;
             Grabbable? strayBox = BoxAstray(run, out string astray);
             if (strayBox != null)
@@ -924,8 +905,7 @@ namespace YourBuddy
                           $"leaving {SellRun.Count(run.Loaded.Count)} loaded", SellRetrySeconds);
                 return;
             }
-            // In the cage, but the detector never listed it, and SellStation.Sell pays for its own list only.
-            // Each box is loaded again once; the loop drops the ones that will not list, so it ends.
+            // Reseat each box the live sale scan misses at most once.
             while (BoxUnlisted(run) is { } unlisted)
             {
                 if (run.Reseated.Add(unlisted))
@@ -1012,7 +992,7 @@ namespace YourBuddy
         private static Grabbable? BoxAstray(SellRun run, out string astray)
         {
             astray = "";
-            Bounds zone = run.Parts.Zone.bounds;
+            Bounds zone = run.Parts.ZoneBounds;
             foreach (Grabbable candidate in run.Loaded)
             {
                 if (candidate == null || !ColliderBounds(candidate.gameObject, out Bounds box)) continue;
@@ -1029,8 +1009,7 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// The first loaded box standing in the zone that the ItemDetector does not list, so a press
-        /// would walk past it. Its list only grows on a trigger crossing and Sell clears it outright.
+        /// The first loaded box the station's live sale scan cannot see.
         /// </summary>
         private static Grabbable? BoxUnlisted(SellRun run)
         {
@@ -1048,7 +1027,7 @@ namespace YourBuddy
         /// </summary>
         private string GateSurroundings(SellTask task)
         {
-            Bounds zone = task.Parts.Zone.bounds;
+            Bounds zone = task.Parts.ZoneBounds;
             // UNT0007: a Unity object comparison, not a null-coalescing one.
             Grabbable? worst = BoxAstray(task.Run, out _);
             if (worst == null && task.Run.Loaded.Count > 0) worst = task.Run.Loaded[0];
@@ -1175,7 +1154,7 @@ namespace YourBuddy
                     if (!run.Loaded.Contains(box)) run.Loaded.Add(box);
                     continue;
                 }
-                string? blocker = FetchBlocker(box, true);
+                string? blocker = IsSellTarget(box) ? FetchBlocker(box, true) : SalePermissionChanged;
                 if (blocker != null)
                 {
                     YourBuddyPlugin.Log.LogInfo($"[ai] Selling: leaving the trash box at {box.transform.position:0.0} out of this run - {blocker}");

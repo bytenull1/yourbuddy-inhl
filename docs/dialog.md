@@ -28,7 +28,7 @@ NPC.Core draws it ([interaction.md §2](https://github.com/bytenull1/npc-core-in
 The flat orders from `BuddyDialogCommands.NamesFor` remain context-sensitive. **Resources** opens
 one [resource controls page](resources.md), with toggles and a spending preset button.
 `INpcCommandPage` keeps these controls open and refreshes their labels after a click.
-**Orders** returns to the flat page. Typed orders and door codes use the normal parser;
+**Back** returns from a settings page to the orders. Typed orders and door codes use the normal parser;
 resource controls never capture numeric input.
 
 ---

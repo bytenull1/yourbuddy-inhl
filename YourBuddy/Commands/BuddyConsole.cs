@@ -105,13 +105,25 @@ namespace YourBuddy
             }));
 
             NpcConsole.Register(Owner, "buddy", _ => Print(Help()));
-            foreach (KeyValuePair<string, Sub> single in Singles) NpcConsole.Register(Owner, single.Key, single.Value.Run);
+            foreach (KeyValuePair<string, Sub> single in Singles)
+                NpcConsole.Register(Owner, single.Key, single.Value.Run, single.Value.Args, null);
 
             foreach (Category category in Categories)
             {
                 Action<string[]> run = category.Name == "buddy_anomaly" ? Anomaly : args => Dispatch(category, args);
-                NpcConsole.Register(Owner, category.Name, run);
+                NpcConsole.Register(Owner, category.Name, run, category.Usage ?? "<subcommand>",
+                    category.Name == "buddy_anomaly" ? AnomalyArguments() : category.Subs.Keys);
             }
+        }
+
+        private static IEnumerable<string> AnomalyArguments()
+        {
+            foreach (AnomalyInfo info in Anomalies.All) yield return info.Kind.ToString();
+
+            yield return "end";
+            yield return "roll";
+            yield return "list";
+            yield return "forget";
         }
 
         private static void Add(Category category) => Categories.Add(category);

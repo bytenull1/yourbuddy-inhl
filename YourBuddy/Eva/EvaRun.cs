@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// One trip through an airlock, out or back in. Put a spare suit on first when going out
     /// (unless already suited), walk into the chamber from this side, wait there for the player
@@ -179,6 +181,12 @@ namespace YourBuddy
 
         private void WearNow(Suit spare)
         {
+            if (suitReason == BuddySuit.SuitReason.Survival && !suit.StillHasSpare(spare))
+            {
+                Abort("it is your only suit");
+                return;
+            }
+
             string? failure = suit.Wear(spare, suitReason);
             if (failure != null)
             {

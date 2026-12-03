@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// A spare suit left on the docked station is carried back aboard and set down by the ship's
     /// airlock. A suit outside stays there, since only your cycle takes the buddy through an airlock.
@@ -16,9 +18,14 @@ namespace YourBuddy
     {
         private const float FetchInterval = 120f;
         private const float FetchRetryDelay = 180f;
-        private const float FetchSkipSeconds = 45f;
+        private const float FetchSkipSeconds = 180f;
+        private const int FetchMaxPlans = 6;
 
         private Suit? target;
+        private readonly TryCursor<Suit> fetchTry = new();
+        private SpaceObject? searchStation;
+
+        public override bool Resuming => fetchTry.Resuming;
 
         public override bool Enabled => YourBuddyPlugin.ConfigEvaSuit.Value && YourBuddyPlugin.ConfigSuitFetch.Value;
         public override float Interval => FetchInterval;
@@ -35,12 +42,20 @@ namespace YourBuddy
         /// </summary>
         private static readonly List<Suit> Stranded = [];
 
+        private static SpaceObject? DockedStation()
+        {
+            SpaceShip? ship = GameManager.Instance != null ? GameManager.Instance.PlayerShip : null;
+            return ship != null ? ship.Autopilot.DockedStationObject : null;
+        }
+
         private int CollectStranded(out float nearest)
         {
             Stranded.Clear();
             Skips.Prune();
             nearest = float.MaxValue;
-            int seen = 0, aboard = 0, outside = 0, taken = 0, nearYou = 0, noFloor = 0, elsewhere = 0, skipped = 0;
+            int seen = 0, aboard = 0, outside = 0, taken = 0, nearYou = 0, noFloor = 0, elsewhere = 0, unloaded = 0, skipped = 0;
+            SpaceObject? station = DockedStation();
+            scannedStation = station;
             if (!Body.IsAboardPlayerShip())
             {
                 NoteScan("I only fetch from aboard your ship");
@@ -65,22 +80,24 @@ namespace YourBuddy
             // content off, and a suit lying there with it. Worn and locker-held suits are off themselves.
             foreach (Suit suit in SceneSweeps.WithInactive<Suit>())
             {
-                if (suit == null || !suit.Isolated || !suit.gameObject.activeSelf) continue;
+                if (suit == null || !suit.Isolated) continue;
+                EquipmentHolder? display = suit.gameObject.activeSelf ? null : BuddySuit.DisplayFor(suit);
+                if (!suit.gameObject.activeSelf && display == null) continue;
 
                 seen++;
                 if (suit.IsGrabbed || suit.restrictGrab) { taken++; continue; }
                 if (space != null && suit.transform.IsChildOf(space.ContentParent)) { outside++; continue; }
-                // Another station's rooms cannot load, and its interior lies where the docked one is.
-                if (!Items.Loadable(suit)) { elsewhere++; continue; }
-
-                // The room the game filed it under says whose it is, since a floor probe finds no floor
-                // in a switched-off room. The probe answers when the filing does not.
+                // Use the filed room first. Undocked station interiors can overlap the docked floor.
                 string? owner = NpcVessels.OwnerOfTransform(suit.transform);
-                FloorOwnership floor = owner == NavGraph.ShipOwner ? FloorOwnership.PlayerShip
-                    : owner != null ? FloorOwnership.Elsewhere
-                    : NpcVessels.FloorOwner(suit.transform.position);
-                if (floor == FloorOwnership.PlayerShip) { aboard++; continue; }
-                if (floor == FloorOwnership.Unknown) { noFloor++; continue; }
+                if (owner == null && suit.gameObject.activeInHierarchy &&
+                    NpcVessels.FloorOwner(suit.transform.position, out owner, out _) == FloorOwnership.Unknown)
+                {
+                    owner = null;
+                }
+                if (owner == NavGraph.ShipOwner) { aboard++; continue; }
+                if (owner == null) { noFloor++; continue; }
+                if (station == null || owner != station.gameObject.name) { elsewhere++; continue; }
+                if (!(display != null ? Items.Loadable(display) : Items.Loadable(suit))) { unloaded++; continue; }
 
                 if (pilot != null && Items.FlatDistanceSq(suit.transform.position, playerPos) <
                     BuddySuit.PlayerNearSuitDist * BuddySuit.PlayerNearSuitDist) { nearYou++; continue; }
@@ -93,7 +110,7 @@ namespace YourBuddy
             NoteScan(seen == 0 ? "no isolated suit lying anywhere"
                 : $"{seen} isolated suit(s): {Stranded.Count} to fetch" + Part(aboard, "already aboard") +
                   Part(outside, "outside") + Part(taken, "held or taken") + Part(nearYou, "near you") +
-                  Part(noFloor, "on no floor I can tell") + Part(elsewhere, "on a station you are not docked at") +
+                  Part(noFloor, "on no floor I can tell") + Part(elsewhere, "away from this dock") + Part(unloaded, "in a room that cannot load") +
                   Part(skipped, "left out for now after a failed try"));
             return Stranded.Count;
         }
@@ -164,6 +181,7 @@ namespace YourBuddy
         /// What the last scan saw, for the HUD; logged at level 2 when it changes. docs/logging.md §4
         /// </summary>
         private string scanNote = "not looked yet";
+        private SpaceObject? scannedStation;
 
         private void NoteScan(string note)
         {
@@ -173,68 +191,78 @@ namespace YourBuddy
             if (NpcLog.Level >= 2) YourBuddyPlugin.Log.LogInfo("[suit] " + Body.Name + " suit fetch: " + note);
         }
 
-        protected override string? WhyIdle => scanNote;
+        protected override string? WhyIdle
+        {
+            get
+            {
+                if (scannedStation != DockedStation()) CollectStranded(out _);
+
+                return scanNote;
+            }
+        }
 
         public override bool TryStart(out string report)
         {
-            if (CollectStranded(out _) == 0)
+            SpaceObject? station = DockedStation();
+            if (!Resumes(fetchTry) || searchStation != station || !Body.IsAboardPlayerShip())
             {
-                report = scanNote;
-                return false;
+                fetchTry.Stop();
+                if (CollectStranded(out _) == 0) return Failed(report = scanNote);
+
+                searchStation = station;
+
+                Vector3 here = Here;
+                Stranded.Sort((a, b) => (a.transform.position - here).sqrMagnitude
+                    .CompareTo((b.transform.position - here).sqrMagnitude));
+                fetchTry.Start(Stranded);
             }
 
-            target = PickTarget();
-            if (target == null)
+            for (; fetchTry.Next < fetchTry.Items.Count; fetchTry.Next++)
             {
-                report = "every stranded suit is taken or too near you";
-                return false;
-            }
+                Suit candidate = fetchTry.Items[fetchTry.Next];
+                if (candidate == null || candidate.IsGrabbed || candidate.restrictGrab ||
+                    Body.TakenByAnother(candidate.transform)) continue;
 
-            return SetOff(new FetchLeg(this, Body, suit, target), out report);
-        }
+                EquipmentHolder? display = BuddySuit.DisplayFor(candidate);
+                Component location = display != null ? display : candidate;
+                if (!Items.Loadable(location)) continue;
+                if (!MayPlanNow) return Park(fetchTry, out report);
+                if (!location.gameObject.activeInHierarchy) Body.LoadRoomOf(location.transform);
 
-        private bool SetOff(ErrandLeg leg, out string report)
-        {
-            if (!Body.InReach(leg))
-            {
-                string? failure = Body.PlanReach(leg, out NavPath plan);
-                if (failure != null)
+                display = BuddySuit.DisplayFor(candidate);
+                Transform? drop = display != null ? GameInternals.EquipmentHolderAccess.DropPoint(display) : null;
+                if (display != null && drop == null)
                 {
-                    if (target != null) Defer(target.transform, FetchRetryDelay);
-                    report = failure;
-                    return false;
+                    fetchTry.Failure = "the suit display's drop point is unavailable";
+                    continue;
                 }
-                Body.Walk(leg, plan);
-            }
-            else
-            {
-                Body.Walk(leg, null);
-            }
-
-            report = "is fetching the suit '" + Items.BaseName(target!.gameObject.name) + "'"; // target set by the callers
-            return true;
-        }
-
-        /// <summary>
-        /// The nearest stranded suit this buddy may work on. docs/invariants.md#one-buddy-per-target
-        /// </summary>
-        private Suit? PickTarget()
-        {
-            Suit? best = null;
-            float bestSqr = float.MaxValue;
-            Vector3 here = Body.Transform.position;
-            foreach (Suit suit in Stranded)
-            {
-                if (Body.TakenByAnother(suit.transform)) continue;
-
-                float sqr = Items.FlatDistanceSq(suit.transform.position, here);
-                if (sqr < bestSqr)
+                if (display == null && !candidate.gameObject.activeInHierarchy)
                 {
-                    bestSqr = sqr;
-                    best = suit;
+                    fetchTry.Failure = "the suit's room would not load";
+                    continue;
                 }
+
+                FetchLeg leg = new(this, Body, suit, candidate,
+                    drop != null ? drop.position : candidate.transform.position,
+                    display != null ? display.transform : candidate.transform);
+                SetOffResult set = SetOff(leg, Body.Walk, fetchTry, FetchMaxPlans);
+                if (set == SetOffResult.Later) return Park(fetchTry, out report);
+                if (set == SetOffResult.NoPlansLeft) break;
+                if (set == SetOffResult.NoPlan)
+                {
+                    Skips.Skip(candidate.transform, FetchSkipSeconds);
+                    continue;
+                }
+
+                target = candidate;
+                fetchTry.Stop();
+                report = "is fetching the suit '" + Items.BaseName(candidate.gameObject.name) + "'";
+                return true;
             }
-            return best;
+
+            report = fetchTry.Failure ?? "every stranded suit is taken or unavailable";
+            fetchTry.Stop();
+            return Failed(report);
         }
 
         public override int Count(out float nearest) => CollectStranded(out nearest);
@@ -244,8 +272,9 @@ namespace YourBuddy
         /// <summary>
         /// Walks to the stranded suit and picks it up, then walks home.
         /// </summary>
-        private sealed class FetchLeg(SuitFetchErrand errand, IErrandBody body, BuddySuit suit, Suit target)
-            : ErrandLeg(target.transform.position, target.transform)
+        private sealed class FetchLeg(SuitFetchErrand errand, IErrandBody body, BuddySuit suit, Suit target,
+            Vector3 point, Transform own)
+            : ErrandLeg(point, own)
         {
             public override string Name => "the forgotten suit";
             public override string Describe() => "fetching " + Items.BaseName(target.gameObject.name);
@@ -256,7 +285,13 @@ namespace YourBuddy
             {
                 wantMove = false;
                 // It may still lie in a room whose content is off, and the buddy is in there now.
-                if (Items.InUnloadedRoom(target)) body.LoadRoomOf(target.transform);
+                if (target == null)
+                {
+                    errand.GiveUp("the suit is no longer there", null);
+                    return Vector3.zero;
+                }
+                if (!Own.gameObject.activeInHierarchy) body.LoadRoomOf(Own);
+                if (!body.StepIntoReach(this, out Vector3 move, out wantMove)) return move;
 
                 string? blocker = suit.TakeBlockerFor(target);
                 if (blocker != null)
@@ -264,8 +299,6 @@ namespace YourBuddy
                     errand.GiveUp("the suit is no longer there - " + blocker, target);
                     return Vector3.zero;
                 }
-
-                if (!body.StepIntoReach(this, out Vector3 move, out wantMove)) return move;
 
                 if (!body.Hands.PickUp(target))
                 {

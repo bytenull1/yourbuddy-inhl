@@ -17,7 +17,7 @@ namespace YourBuddy
     /// doors, mortality, space protection), with its own save sidecar. See README.md and
     /// docs/architecture.md.
     /// </summary>
-    [BepInPlugin("com.bytenull1.yourbuddy", "YourBuddy Mod", "1.0.9")]
+    [BepInPlugin("com.bytenull1.yourbuddy", "YourBuddy Mod", "1.1.0")]
     [BepInDependency(NpcCorePlugin.Guid, NpcCorePlugin.Version)]
     public sealed class YourBuddyPlugin : BaseUnityPlugin
     {
@@ -64,10 +64,33 @@ namespace YourBuddy
         // ReSharper disable once MemberCanBePrivate.Global
         public static ConfigEntry<float> ConfigMoveSpeed;
 
+        internal static ItemPolicySettings ItemSettings { get; } = new();
+
+        private void RemoveLegacyItemConfig()
+        {
+            // Bind first to take the old entries out of BepInEx's orphan list before removal.
+            bool saveOnSet = Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet = false;
+            try
+            {
+                foreach (string key in new[] { "TidyItems", "SellItems" })
+                {
+                    ConfigDefinition definition = new("General", key);
+                    Config.Bind(definition, "");
+                    Config.Remove(definition);
+                }
+            }
+            finally
+            {
+                Config.SaveOnConfigSet = saveOnSet;
+            }
+        }
+
         private void Awake()
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            RemoveLegacyItemConfig();
 
             ConfigSaveSupport = Config.Bind("General", "SaveSupport", true,
                 "Preserve the buddy's location across saves. Writes a sidecar file '<save name>.buddy' next to the game's save files. " +
@@ -125,15 +148,15 @@ namespace YourBuddy
                 "own Hunger buff starts at 250, so from a full stomach (the ~1000 a player can actually eat up to) " +
                 "that is about 12-13 minutes.");
             ConfigTidying = Config.Bind("General", "Tidying", true,
-                "Now and then the buddy picks up a piece of trash (an empty wrapper or can, never anything still useful) " +
-                "lying about or from a fridge, cabinet, chest or locker it closes again, and carries it to a trash can within 25m. Only while it decides " +
-                "for itself. 'buddy_order tidy' triggers it now.");
+                "Now and then the buddy picks up items allowed on the Items page lying about or from a fridge, cabinet, chest " +
+                "or locker it closes again, and carries them to a trash can. Only while it decides for itself. " +
+                "'buddy_order tidy' triggers it now.");
             ConfigTidyIntervalMinutes = Config.Bind("General", "TidyIntervalMinutes", 5f,
                 "Roughly how many minutes pass between tidying rounds (each time 25% more or less at random; at least 1).");
             ConfigSellTrash = Config.Bind("General", "SellTrash", true,
-                "When a full trash can has dropped a trash box and a sell station is within reach, the buddy carries the " +
-                "box there, loads it and presses the button; the money is yours. It only presses when the station holds " +
-                "nothing sellable but trash boxes and nobody stands inside. Only while it decides for itself. " +
+                "When items allowed on the Items page are nearby and a sell station is within reach, the buddy carries them " +
+                "there, loads them and presses the button when nobody stands inside. The station sells everything " +
+                "sellable inside and pays you. Only while the buddy decides for itself. " +
                 "'buddy_order sell' triggers it now.");
             ConfigHideInClosets = Config.Bind("General", "HideInClosets", true,
                 "When the buddy flees the Breathless and a closet or locker is within 8m, it hides inside instead of " +
@@ -180,6 +203,7 @@ namespace YourBuddy
             // The game's moments and shared services come from NPC.Core, patched once for every NPC mod.
             NpcEvents.Tick += BuddyManager.Tick;
             ResourceDuty.RegisterLifecycle();
+            NpcEvents.WorldReset += () => ItemSettings.Load(null);
             NpcEvents.GameStarting += BuddyCryoSpawn.OnGameStarting;
             NpcEvents.GameStarting += AnomalyMemory.OnGameStarting;
             NpcEvents.SaveLoaded += BuddyManager.ArmPendingSpawn;
@@ -207,7 +231,7 @@ namespace YourBuddy
             GameObject npcGo = Instantiate(playerPrefab.gameObject, position, rotation);
             npcGo.SetActive(false);
 
-            Player realPlayer = GameManager.Instance.PlayerShip.Pilot;
+            Player? realPlayer = NpcPlayer.Pilot;
             if (realPlayer != null)
             {
                 Animator realAnimator = realPlayer.GetComponentInChildren<Animator>(true);
@@ -366,7 +390,6 @@ namespace YourBuddy
             NpcAgent agent = NpcAgent.Attach(npcGo, new NpcIdentity(BuddyBehaviour.ModName, buddyName, buddyNumber), body,
                 new BuddyAgentSettings(buddy), buddy);
             buddy.Init(agent);
-            buddy.Model = animatedModel;
             BuddyManager.Register(buddy);
             BuddyConversation conversation = new(buddy);
             buddy.Conversation = conversation;

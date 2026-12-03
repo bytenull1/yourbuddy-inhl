@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using NPC.Core;
 using NPC.Core.Navigation;
+using NPC.Core.World;
 using UnityEngine;
 using static YourBuddy.Items;
 
@@ -37,7 +37,6 @@ namespace YourBuddy
         private const int TidyMaxInserts = 2;
 
         private static readonly List<TidySpot> TidySpots = [];
-        private static readonly List<TrashCan> TidyBins = [];
         private static readonly HashSet<Grabbable> ContainedItems = [];
 
         public override bool Enabled => YourBuddyPlugin.ConfigTidying.Value;
@@ -181,7 +180,9 @@ namespace YourBuddy
                 TidySpot spot = tidyTry.Items[tidyTry.Next];
                 Grabbable item = spot.Item;
                 // Collected on an earlier frame when resumed: gone or taken since.
-                if (item == null || TakeBlocker(item) != null) continue;
+                if (item == null || !Loadable(item) || !IsTidyTarget(item)) continue;
+                if (InUnloadedRoom(item)) Body.LoadRoomOf(item.transform);
+                if (TakeBlocker(item) != null) continue;
 
                 if (!NearestBin(item.transform.position, out TrashCan? bin, out ItemDestroyer? slot))
                 {
@@ -198,7 +199,8 @@ namespace YourBuddy
                     continue;
                 }
 
-                TidyTask task = new(this, run, item, spot.From, bin!, slot!, spot.Point, false);
+                Vector3 pickup = spot.From == null ? ItemTop(item) : spot.Point;
+                TidyTask task = new(this, run, item, spot.From, bin!, slot!, pickup, false);
                 SetOffResult set = SetOff(task, Begin, tidyTry, TidyMaxPlans);
                 if (set == SetOffResult.Later) return Park(tidyTry, out report);
                 if (set == SetOffResult.NoPlansLeft) break;
@@ -253,7 +255,7 @@ namespace YourBuddy
                 ContainedItems.UnionWith(inside);
                 if (!InBounds(spot.Face, here, floorY, spot.Root)) continue;
 
-                Grabbable? trash = inside.Find(item => IsTrash(item) && TakeBlocker(item) == null);
+                Grabbable? trash = inside.Find(item => IsTidyTarget(item) && TakeBlocker(item) == null);
                 if (trash == null || spot.StructureOff()) continue;
 
                 TrashContainer container = new(spot.Root, spot.Doors, spot.Contents, spot.Root.GetComponent<HidingSpot>());
@@ -263,14 +265,18 @@ namespace YourBuddy
                 else TidySpots.Add(new TidySpot(trash, container, spot.Face));
             }
             // Loaded into a sell station, furnace or airlock, so the player put it there. docs/items.md §3
-            foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>()) ContainedItems.UnionWith(detector.Items);
-
-            foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
+            foreach (ItemDetector detector in SceneSweeps.WithInactive<ItemDetector>())
             {
-                if (ContainedItems.Contains(item) || TakeBlocker(item) != null || !IsTrash(item)) continue;
+                if (detector != null && Loadable(detector)) ContainedItems.UnionWith(detector.Items);
+            }
 
-                Vector3 point = ItemTop(item);
-                if (!InBounds(point, here, floorY, item.transform)) continue;
+            foreach (Grabbable item in SceneSweeps.WithInactive<Grabbable>())
+            {
+                if (item == null || !item.gameObject.activeSelf || ContainedItems.Contains(item) ||
+                    item.IsGrabbed || item.restrictGrab || !IsTidyTarget(item)) continue;
+
+                Vector3 point = item.gameObject.activeInHierarchy ? ItemTop(item) : item.transform.position;
+                if (!InBounds(point, here, floorY, item.transform) || !Loadable(item) || Body.TakenByAnother(item.transform)) continue;
 
                 if (Skips.Has(item.transform)) skipped++;
                 else TidySpots.Add(new TidySpot(item, null, point));
@@ -292,22 +298,24 @@ namespace YourBuddy
             best = null;
             bestSlot = null;
             float bestSq = TidyBinRadius * TidyBinRadius;
-            TidyBins.Clear();
-            TidyBins.AddRange(SceneScan.ThisFrame<TrashCan>());
-            foreach (TrashCan bin in TidyBins)
+            foreach (TrashCan bin in SceneSweeps.WithInactive<TrashCan>())
             {
+                if (bin == null || !Body.OnMyVessel(bin.transform) || !Loadable(bin)) continue;
+
                 float distSq = (bin.transform.position - from).sqrMagnitude;
                 if (distSq > bestSq || Skips.Has(bin.transform)) continue;
 
                 ItemDestroyer? slot = GameInternals.TrashCanAccess.GetItemDestroyer(bin);
-                if (slot == null || !slot.isActiveAndEnabled) continue;
+                if (slot == null || !slot.enabled || !Loadable(slot)) continue;
 
                 best = bin;
                 bestSlot = slot;
                 bestSq = distSq;
             }
-            TidyBins.Clear();
-            return best != null;
+            if (best == null || bestSlot == null) return false;
+
+            if (!bestSlot.gameObject.activeInHierarchy) Body.LoadRoomOf(bestSlot.transform);
+            return bestSlot.isActiveAndEnabled;
         }
 
         private static Vector3 SlotPoint(ItemDestroyer slot) =>
@@ -369,6 +377,9 @@ namespace YourBuddy
 
                     if (!task.ToBin) return PickUp(task);
 
+                    if (!NpcItemZones.TryGuardDisposal(task.Item, IsTidyTarget))
+                        return Leave($"'{task.ItemLabel}'", "the trash slot's commit guard is unavailable");
+
                     task.Inserts++;
                     Body.Hands.ReachTo(SlotPoint(task.Slot));
                     task.Phase = TidyPhase.Insert;
@@ -391,23 +402,35 @@ namespace YourBuddy
         {
             if (task.ToBin)
             {
-                if (task.Bin == null || !task.Bin.gameObject.activeInHierarchy) return "the trash can is gone";
+                if (!ReadyBin(task)) return "the trash can is unavailable";
 
-                return NotInHands(task.Item);
+                return NotInHands(task.Item) ??
+                    (IsTidyTarget(task.Item) ? null : "the item is no longer allowed by the tidy policy");
             }
             string? item = TakeBlocker(task.Item);
             if (item != null) return item;
+            if (!IsTidyTarget(task.Item)) return "the item is no longer allowed by the tidy policy";
 
             if (task.From != null) return ContainerBlocker(task.From);
 
             return MovedBlocker(ItemTop(task.Item), task.TargetPoint);
         }
 
+        private bool ReadyBin(TidyTask task)
+        {
+            if (task.Bin == null || task.Slot == null || !Loadable(task.Slot)) return false;
+
+            if (!task.Slot.gameObject.activeInHierarchy) Body.LoadRoomOf(task.Slot.transform);
+            return task.Slot.isActiveAndEnabled;
+        }
+
         /// <summary>
-        /// Picks the item up, closes its container, and sets off on the second leg, the trash can, in the same Route.
+        /// Picks the item up, closes its container, and sets off for the trash can in the same route.
         /// </summary>
         private Vector3 PickUp(TidyTask task)
         {
+            if (!ReadyBin(task)) return Leave($"'{task.ItemLabel}'", "the trash can is unavailable");
+
             string? failure = null;
             if (task.From != null && !task.From.Contents.GetItemsInZone().Contains(task.Item)) failure = $"it is no longer in {task.Name}";
             else if (Body.Hands.Item != task.Item && !Body.Hands.PickUp(task.Item)) failure = "I could not pick it up";

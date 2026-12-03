@@ -173,16 +173,28 @@ a suit within `PlayerNearSuitDist` (2 m) of you.
 
 ### the-buddy-sells-only-trash-boxes
 
-**Rule.** The buddy presses a sell button only when every `CanSell && Enabled` item in the zone is a
-`Trash_Box`, the player is outside the catch zone, the gate is fully open, and every buddy stands
-outside the zone. It presses with `Button.Interact(pilot)`, so the player is paid. Otherwise the
-boxes stay loaded. A run presses once per load; the rule is checked right before each press.
+**Rule.** The Items filter controls the pickup queue. The buddy checks it again immediately
+before picking up a loose item for transport. Once picked up, the item can be carried to the
+station and sold. The default filter allows trash boxes.
+It presses the sell button only when the player is outside the catch zone, the gate is fully open,
+and every buddy stands outside the zone. The station sells all sellable items in its zone. It presses with `Button.Interact(pilot)`,
+so the player is paid. The station completes the sale using its normal gate and item rules.
 
 **Why.** `SellStation.Sell` sells everything in the zone and kills a player standing inside. A body
 under the gate trips its `AntiCrasher` and the sale silently fails.
 
-**Enforced in.** `SellErrand.PressButton` (with `IErrandBody.AnotherBuddyWhere`) and `TryStart`,
-`SellTask.StandAllowed`.
+**Enforced in.** `SellErrand.CollectSellCandidates`, `TryNextBox`, `Approach`,
+`PressButton` and `SellTask.StandAllowed`.
+
+### tidy-permission-applies-at-the-slot
+
+**Rule.** The current tidy filter applies during pickup, carry and insertion. The slot rechecks
+permission when it receives a held item.
+
+**Why.** The player can change the filter while the buddy carries an item or before the next
+physics step that would consume it.
+
+**Enforced in.** `TidyErrand.LegBlocker` and `NpcItemZones.TryGuardDisposal`.
 
 ### a-selling-run-keeps-its-boxes
 
@@ -192,9 +204,9 @@ A box in an unloaded room is still queued. A station whose room is off is still 
 is loaded before a run plans at it, and again whenever the run finds it off.
 
 **Why.** After a load the buddy stands at the station. A fresh search from there cannot see boxes
-left on the ship: they are on another vessel, and their room may be unloaded, so `FindObjectsOfType`
+left on the ship: they are on another vessel, and their room may be unloaded, so an active-only search
 skips them. The run then ended after one box of four. And the Shipyard's station unloads with its
-hallway as soon as the buddy leaves for the next box; `FindObjectsOfType` without `true` skipped it
+hallway as soon as the buddy leaves for the next box; an active-only search skips it
 too ("no sell station within 80m" of four boxes).
 
 **Enforced in.** `SellErrand.ConfirmSale`, `TryNextBox`, `FetchBlocker`, `StationBlocker`; `Items.InUnloadedRoom`.
@@ -218,9 +230,8 @@ no stall recovery fired.
 **Rule.** Every way an anomaly ends - its own end, an order, a task, fear, deadly air, death,
 parking, a rebuild - goes through `EndAnomaly`. That puts back exactly what the anomaly changed: the
 renderers it switched off and no others, the controller's collisions, `Asleep`, the texture the body
-wore, a flicker's skin, an ambush's closet, a stare's walk, the robot it talked to, a stalker's door codes,
-a double it made and the capsule it shut. The doubles live outside the buddy, so its `OnDestroy` removes
-them too.
+wore, a flicker's skin, an ambush's closet, a stare's walk, the robot it talked to, and a stalker's door
+codes.
 
 **Why.** A vanish that ends any other way leaves an invisible buddy with no AI that nothing ever wakes.
 Switching every renderer back on brings back the face mask `SpawnBuddy` hides. Restoring the original
@@ -228,15 +239,13 @@ texture instead of the one it wore strips a skin the player chose.
 
 **Enforced in.** `EndAnomaly`, from `UpdateAnomaly`, `EndAnomalyForOrder`, `BusyForCommand`,
 `AnomalyHoldsBody` (fear), `UpdateAutonomy` (air), `OnInterrupted` and `OnDied`; `Reappear`,
-`BuddyGore.Remove`, `ShowFlicker`, `ReleaseBot`, `RemoveSleeper`; `BuddyBehaviour.OnDestroy`.
+`BuddyGore.Remove`, `ShowFlicker`, `ReleaseBot`.
 
 ### an-anomaly-prop-never-enters-the-save
 
 **Rule.** A prop an anomaly leaves (`AnomalyProps`) is a clone of a game object whose `SaveObject` id
 is cleared and whose `Data` is set, with an id the game's counter never reaches, before its `Awake`
-runs. That data is never registered with `SaveData`. A double of the buddy (`BuddyDouble`) has every
-script stripped before it wakes, so it has no save data at all. Nothing either does reaches the vanilla
-save.
+runs. That data is never registered with `SaveData`. Nothing it does reaches the vanilla save.
 
 **Why.** A clone keeps the original's serialized id and would share, and overwrite, its save data. A
 fresh id makes `CreateData` register the prop, and a load then holds data for an object nothing makes
@@ -244,7 +253,7 @@ any more, or an item prefab the game cannot find once the mod is gone. Removing 
 a save.
 
 **Enforced in.** `AnomalyProps.SpawnMeat`, `SpawnPipe`, `SpawnBlood` (set up under a switched-off holder);
-`GameInternals.PropAccess`; `BuddyDouble.Make` (built under a switched-off root).
+`GameInternals.PropAccess`.
 
 ---
 

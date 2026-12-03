@@ -102,6 +102,12 @@ never reach `main`.
 
 If B does not need A's code, start it from `main` instead. Avoid chains longer than two.
 
+### Versioning and releases
+
+Follow the [shared versioning rules](https://github.com/bytenull1/npc-core-inhl/blob/isolated-inhale-090/CONTRIBUTING.md#versioning-and-releases).
+When YourBuddy starts using a new NPC.Core API, rebuild against the NPC.Core release that introduced
+it and verify the minimum version embedded in its `BepInDependency` attribute.
+
 ### Changing the shipped nav graph
 
 The graph ships with NPC.Core; see [its CONTRIBUTING](https://github.com/bytenull1/npc-core-inhl/blob/main/CONTRIBUTING.md#changing-the-shipped-nav-graph).
@@ -125,6 +131,7 @@ game assemblies. Run one with `dotnet test tools/<Name>/<Name>.csproj -c Release
 | `CommandChecks` | Dialog command parsing, group orders, conversation status, command lists |
 | `ResourceChecks` | Resource settings across save, new game and scene reset; spending rules; report throttling; the Resources page |
 | `ResourceJobChecks` | Loader eligibility, cell choice, eject and store, the storage search and delivery, buying, one plan a frame, HUD states, the drain command |
+| `ItemPolicyChecks` | Tidy and sell item filters, harvested material eligibility, release-mode selection, quick floor drop clearance and sell-station slot placement |
 
 They do not exercise Unity physics, navigation or game events; those still need a check in the game.
 After a game update, NPC.Core's [GameCompat](https://github.com/bytenull1/npc-core-inhl/blob/main/tools/GameCompat/README.md)
@@ -134,6 +141,8 @@ For mutation testing, run `dotnet tool restore` once, then `dotnet stryker` in a
 changes the production files in `Subject/` one small edit at a time and reports each edit no check
 notices (a surviving mutant) in `StrykerOutput/`. Each survivor is a bug the checks would miss.
 Each production file is mutated by the one harness that tests it; others link it only to compile.
+Stryker's Buildalyzer step passes `SolutionDir` to MSBuild without escaping commas, so run it from a
+comma-free path (on Windows, map a temporary drive with `subst` if a parent folder contains a comma).
 
 ---
 

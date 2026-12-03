@@ -5,11 +5,14 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     // Storage follows active room-anchored nodes, not a fixed ship layout. docs/resources.md
-    internal static class ResourceStorage
+    internal static partial class ResourceStorage
     {
         private static readonly Collider[] Overlaps = new Collider[96];
         private static readonly RaycastHit[] Hits = new RaycastHit[32];
+        private static readonly List<Vector3> ActiveNodes = [];
         private static readonly Vector3[] Offsets =
         [Vector3.zero, new(-.4f, 0, 0), new(.4f, 0, 0), new(0, 0, -.4f), new(0, 0, .4f),
             new(-.8f, 0, 0), new(.8f, 0, 0), new(0, 0, -.8f), new(0, 0, .8f),
@@ -28,11 +31,9 @@ namespace YourBuddy
         internal static void Candidates(Vector3 near, List<Vector3> points)
         {
             points.Clear();
-            for (int i = 0; i < NavGraph.NodeCount; i++)
+            NavGraph.CollectActiveNodes(ActiveNodes, NavGraph.ShipOwner, NodeType.Ground);
+            foreach (Vector3 node in ActiveNodes)
             {
-                if (!NavGraph.IsNodeActive(i) || NavGraph.GetNodeOwner(i) != NavGraph.ShipOwner ||
-                    NavGraph.GetNodeType(i) != NodeType.Ground) continue;
-                Vector3 node = NavGraph.GetNodeWorld(i);
                 foreach (Vector3 offset in Offsets) points.Add(node + offset);
             }
             points.Sort((a, b) => (a - near).sqrMagnitude.CompareTo((b - near).sqrMagnitude));
@@ -56,7 +57,7 @@ namespace YourBuddy
                 (!shipOnly || NpcVessels.OwnerOfTransform(floor.collider.transform) == NavGraph.ShipOwner);
         }
 
-        internal static bool Clear(Vector3 center, Vector3 half, Transform? item, bool shipOnly = true)
+        internal static bool Clear(Vector3 center, Vector3 half, Transform? item, bool shipOnly = true, float floorGap = .03f)
         {
             if (NpcDoors.ChamberAt(center, withShip: true) != null) return Blocked("airlock chamber");
             // Require support beneath the whole footprint, on the same deck.
@@ -66,7 +67,7 @@ namespace YourBuddy
                 {
                     Vector3 sample = center + new Vector3(x * half.x, 0, z * half.z);
                     if (!FindFloor(sample, out RaycastHit floor, shipOnly) ||
-                        Mathf.Abs(floor.point.y - (center.y - half.y - .03f)) > .04f) return Blocked("uneven or missing floor support");
+                        Mathf.Abs(floor.point.y - (center.y - half.y - floorGap)) > .04f) return Blocked("uneven or missing floor support");
                 }
             }
             int count = Physics.OverlapBoxNonAlloc(center, half, Overlaps, Quaternion.identity,

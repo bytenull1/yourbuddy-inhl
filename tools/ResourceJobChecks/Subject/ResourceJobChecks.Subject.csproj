@@ -9,6 +9,7 @@
     <InternalsVisibleTo Include="ResourceJobChecks" />
     <Compile Include="../../../YourBuddy/Errands/ResourceDuty/ResourceErrand.cs" Link="ResourceErrand.cs" />
     <Compile Include="../../../YourBuddy/Errands/ResourceDuty/ResourceErrand.Storage.cs" Link="ResourceErrand.Storage.cs" />
+    <Compile Include="../../../YourBuddy/Errands/ResourceDuty/ResourceStorage.Drop.cs" Link="ResourceStorage.Drop.cs" />
     <Compile Include="../../../YourBuddy/Errands/ResourceDuty/ResourceDutySettings.cs" Link="ResourceDutySettings.cs" />
     <Compile Include="../../../YourBuddy/Errands/ResourceDuty/ResourceKinds.cs" Link="ResourceKinds.cs" />
     <Compile Include="../../../YourBuddy/Commands/BuddyResourceDebug.cs" Link="BuddyResourceDebug.cs" />

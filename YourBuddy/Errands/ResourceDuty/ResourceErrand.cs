@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using NPC.Core;
-using NPC.Core.Navigation;
 using NPC.Core.Agents;
 using NPC.Core.World;
 using Space;
@@ -9,6 +8,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     // One slot, one owner; each handoff remains a normal reach/carry leg. docs/resources.md
     internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
     {
@@ -41,11 +42,12 @@ namespace YourBuddy
 
         // One reach plan a frame (docs/behaviour.md §3): set when this frame's plan is spent.
         private bool planLater;
+        private bool cellStoragePending;
         private float parkedAt = -1f;
         private readonly List<ReachMemo> reachMemo = [];
 
         private readonly bool[] needed = new bool[ResourceKinds.Count];
-        private readonly HashSet<int> beforePurchase = [];
+        private readonly HashSet<EntityId> beforePurchase = [];
         private readonly HashSet<Grabbable> stagedItems = [];
         private readonly List<ResourceContainer> candidates = [];
         private Comparison<ResourceContainer>? candidateOrder;
@@ -54,8 +56,8 @@ namespace YourBuddy
         private int kind;
         private int nextKind;
         private SpaceShip? ship;
-        private ResourceController? loader;
-        private ResourceController? gatesOf;
+        private RefillController? loader;
+        private RefillController? gatesOf;
         private Airlock? loaderAirlock;
         private readonly List<Gate> loaderGates = [];
         private ResourceContainer? cell;
@@ -116,7 +118,7 @@ namespace YourBuddy
         private bool PrepareLoader()
         {
             if (!GameInternals.ResourceAccess.Ready) return Waiting("loader support unavailable");
-            loader = ship != null ? ship.CellController : null;
+            loader = ship != null ? ship.RefillController : null;
             if (loader == null || !loader.Initialized) return Waiting("ship loader is not initialized");
             slot = GameInternals.ResourceAccess.Slot(loader);
             if (slot == null || !Items.Loadable(slot)) return Waiting("ship loader room is unavailable");
@@ -281,7 +283,7 @@ namespace YourBuddy
             insertAfter = insert;
             stockGoal = stock + ResourceRule.BuyQuantity;
             // A spent plan parks the try rather than waiting on a Search leg.
-            if (!FindCell() && !FindShop() && (planLater || !BeginSearch())) return false;
+            if (!FindCell() && (cellStoragePending || !FindShop()) && (planLater || !BeginSearch())) return false;
 
             Start();
             return true;
@@ -362,8 +364,10 @@ namespace YourBuddy
             {
                 if (candidate == null || candidate.Data == null || candidate.Type != ResourceKinds.Type(ofKind) || candidate.Value <= 0) continue;
                 if (NpcVessels.OwnerOfTransform(candidate.transform) != NavGraph.ShipOwner) continue;
-                // A cell Buddy failed to reach lately is no stock: it must not stop a purchase.
-                if (Skips.Has(candidate.transform)) continue;
+                // A cell skipped after a pickup failure is no stock.
+                if (Skips.Has(candidate.transform) ||
+                    (candidate.TryGetComponent(out Grabbable item) &&
+                     Remembered(new Leg(this, Items.ItemTop(item), candidate.transform, Phase.Fetch)) == false)) continue;
                 if (Items.Loadable(candidate) || (loader != null && GameInternals.ResourceAccess.Current(loader) == candidate)) count++;
             }
             return count;
@@ -371,6 +375,7 @@ namespace YourBuddy
 
         private bool FindCell()
         {
+            cellStoragePending = false;
             if (planLater) return false;
             if (Time.time >= stagedRefresh)
             {
@@ -398,6 +403,16 @@ namespace YourBuddy
             }
             // Use partially spent cells first, preserving full cells when possible.
             candidates.Sort(candidateOrder ??= CompareCells);
+            if (NeedsStorage && Storage.PendingProspective is { } pending)
+            {
+                int index = candidates.FindIndex(candidate => candidate.GetComponent<Grabbable>() == pending);
+                if (index > 0)
+                {
+                    ResourceContainer first = candidates[index];
+                    candidates.RemoveAt(index);
+                    candidates.Insert(0, first);
+                }
+            }
             int attempts = 0;
             foreach (ResourceContainer candidate in candidates)
             {
@@ -405,14 +420,19 @@ namespace YourBuddy
                 Body.LoadRoomOf(candidate.transform);
                 Grabbable item = candidate.GetComponent<Grabbable>();
                 if (Items.TakeBlocker(item, Body.Hands.Item) != null) continue;
+                Leg fetch = new(this, Items.ItemTop(item), candidate.transform, Phase.Fetch);
+                if (Remembered(fetch) == false) continue;
                 if (NeedsStorage)
                 {
                     StorageResult room = Storage.Check(item);
-                    // The storage scan goes on next frame; another cell would not get further.
-                    if (room == StorageResult.Pending) return false;
+                    if (room == StorageResult.Pending)
+                    {
+                        cellStoragePending = true;
+                        return false;
+                    }
                     if (room == StorageResult.None) continue;
                 }
-                if (Plan(new Leg(this, Items.ItemTop(item), candidate.transform, Phase.Fetch), true))
+                if (Plan(fetch, true))
                 {
                     cell = candidate;
                     return true;
@@ -473,10 +493,10 @@ namespace YourBuddy
         /// leg to leg. False when unreachable, or with planLater set when the plan waits for the next frame.
         /// Reachability is remembered for ReachMemoSeconds, so a resumed try does not plan the same leg again.
         /// </summary>
-        private bool Plan(Leg leg, bool walk, bool budgeted = true)
+        private bool Plan(Leg leg, bool walk, bool budgeted = true, bool useMemo = true)
         {
             if (planLater) return false;
-            bool? known = Remembered(leg);
+            bool? known = useMemo ? Remembered(leg) : null;
             if (known == false || (known == true && !walk)) return known.Value;
 
             int plans = 0;
@@ -484,7 +504,7 @@ namespace YourBuddy
             SetOffResult result = SetOff(leg, (step, route) =>
             {
                 if (walk) Begin(step, route, RetryDelay, step.Describe());
-            }, ref plans, 1, ref failure, onePlanPerFrame: budgeted);
+            }, ref plans, 1, ref failure, onePlanPerFrame: budgeted, skipOnFailure: leg.Stage != Phase.Fetch);
             if (result == SetOffResult.Later)
             {
                 planLater = true;
@@ -501,13 +521,14 @@ namespace YourBuddy
             reachMemo.RemoveAll(memo => Time.time >= memo.Until);
             foreach (ReachMemo memo in reachMemo)
             {
-                if (memo.Own == leg.Own && memo.Stage == leg.Stage && (memo.Point - leg.TargetPoint).sqrMagnitude < 0.01f) return memo.Reachable;
+                if (memo.Own == leg.Own && memo.Stage == leg.Stage && (memo.Point - leg.TargetPoint).sqrMagnitude < 0.01f &&
+                    (memo.Origin - Here).sqrMagnitude < MovedSqr) return memo.Reachable;
             }
             return null;
         }
 
         private void Remember(Leg leg, bool reachable) =>
-            reachMemo.Add(new ReachMemo(leg.Own, leg.Stage, leg.TargetPoint, reachable, Time.time + ReachMemoSeconds));
+            reachMemo.Add(new ReachMemo(leg.Own, leg.Stage, leg.TargetPoint, Here, reachable, Time.time + ReachMemoSeconds));
 
         private bool PlanDelivery() => Storage.Walk() == StorageResult.Found || BeginSearch();
 
@@ -525,15 +546,8 @@ namespace YourBuddy
         {
             if (Body.Hands.Item == null) return;
             Vector3 half = ResourceStorage.Clearance(Body.Hands.Extents);
-            Vector3 origin = Body.Transform.position;
-            for (int i = 0; i < 12; i++)
+            if (ResourceStorage.TryLocalDrop(Body.Transform.position, half, Body.Hands.Item.transform, out Vector3 point))
             {
-                float angle = i * Mathf.PI / 6f;
-                Vector3 sample = origin + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * .9f;
-                if (!ResourceStorage.FindFloor(sample, out RaycastHit floor, shipOnly: false)) continue;
-                Vector3 point = floor.point + Vector3.up * (half.y + .03f);
-                if (!ResourceStorage.Clear(point, half, Body.Hands.Item.transform, shipOnly: false) ||
-                    !NavProbe.WalkLos(origin, sample, .3f)) continue;
                 Body.Hands.PutDown(point, Vector3.zero);
                 return;
             }
@@ -622,7 +636,8 @@ namespace YourBuddy
             if (loader == null || slot == null) return Stop("loader unavailable");
             if (leg.Stage == Phase.Search)
             {
-                bool ready = Body.Hands.Item != null ? Storage.Walk() == StorageResult.Found : FindCell() || FindShop();
+                bool ready = Body.Hands.Item != null ? Storage.Walk() == StorageResult.Found
+                    : FindCell() || (!cellStoragePending && FindShop());
                 if (ready || Storage.Pending || planLater) return Vector3.zero;
                 return Stop("no reachable supply or clear storage");
             }
@@ -708,7 +723,7 @@ namespace YourBuddy
                 Room? destination = leg.Floor != null ? leg.Floor.GetComponentInParent<Room>() : null;
                 if (destination != null)
                 {
-                    item.SetParent(destination.ContentParent);
+                    item.SetParentRoom(destination);
                     item.SavePosition();
                 }
                 YourBuddyPlugin.Log.LogInfo($"[resources] Stored {Label} cell at {leg.TargetPoint}");
@@ -759,11 +774,16 @@ namespace YourBuddy
         // A cell got for a due refill goes straight into the loader, if it still may.
         private bool InsertBought()
         {
-            needed[kind] = Rule.NeedsRefill(Percent(kind), needed[kind]);
-            if (!insertAfter || !needed[kind] || RefillBlocked() != null || cell == null || !Fits(cell)) return false;
+            if (cell == null || !CanInsert(cell)) return false;
             restocking = false;
             ResourceDuty.Report($"Refilling {Label} at {Percent(kind):0.0}% with the new cell.", Label);
             return true;
+        }
+
+        private bool CanInsert(ResourceContainer candidate)
+        {
+            needed[kind] = Rule.NeedsRefill(Percent(kind), needed[kind]);
+            return insertAfter && needed[kind] && RefillBlocked() == null && Fits(candidate);
         }
 
         // Ejects our charged cell and goes on to store it. docs/invariants.md#resource-duties-own-only-their-cell
@@ -803,21 +823,38 @@ namespace YourBuddy
             if (product == null || !product.TryGetComponent(out ResourceContainer prefab) || prefab.Type != ResourceKinds.Type(kind) || (!restocking && !Fits(prefab)) ||
                 !ResourceDuty.Settings.CanBuy(Rule, product.BuyPrice, player.CashSystem.Cash)) return Stop("purchase permission or funds changed");
             if (restocking && (ShipStock(kind) >= stockGoal || PurchasesLeft <= 0)) return Stop("restock quantity reached");
-            // A cell may have appeared while Buddy walked to the shop; recheck before spending.
-            stagedRefresh = 0f;
-            if (FindCell()) return Vector3.zero;
-            // The recheck waits for next frame's plan; nothing is spent meanwhile.
-            if (planLater) return Vector3.zero;
+            if (!leg.LooseSupplyChecked)
+            {
+                // A cell may have appeared while Buddy walked to the shop.
+                stagedRefresh = 0f;
+                if (FindCell() || cellStoragePending || planLater) return Vector3.zero;
+                leg.LooseSupplyChecked = true;
+            }
+            if (insertAfter)
+            {
+                if (slot != null) Body.LoadRoomOf(slot.transform);
+                if (ship == null || ship.RefillController != loader || slot == null || !slot.isActiveAndEnabled ||
+                    !CanInsert(prefab) || !Plan(LoaderLeg(Phase.Insert), false, useMemo: false))
+                {
+                    if (planLater) return Vector3.zero;
+                    insertAfter = false;
+                }
+            }
+            if (NeedsStorage)
+            {
+                StorageResult room = Storage.Check(product);
+                if (room == StorageResult.Pending)
+                {
+                    ResourceDuty.Trace("Checking ship storage before buying.", "purchase storage");
+                    return Vector3.zero;
+                }
+                if (room == StorageResult.None) return Stop("no clear storage route; purchase cancelled before spending");
+            }
             if (!ResourceDuty.Settings.CanBuy(Rule, product.BuyPrice, player.CashSystem.Cash))
                 return Stop("no more cells affordable within your limits");
-            if (NeedsStorage && Storage.Check(product) != StorageResult.Found)
-            {
-                if (BeginSearch()) return Vector3.zero;
-                return Stop("no clear storage route; purchase cancelled before spending");
-            }
             beforePurchase.Clear();
             foreach (ResourceContainer existing in SceneScan.ThisFrame<ResourceContainer>())
-                beforePurchase.Add(existing.GetInstanceID());
+                beforePurchase.Add(existing.GetEntityId());
             int cash = player.CashSystem.Cash;
             bool uncertain = false;
             try
@@ -847,7 +884,7 @@ namespace YourBuddy
             int count = 0;
             foreach (ResourceContainer candidate in SceneScan.ThisFrame<ResourceContainer>())
             {
-                if (beforePurchase.Contains(candidate.GetInstanceID()) || candidate.Type != ResourceKinds.Type(kind) ||
+                if (beforePurchase.Contains(candidate.GetEntityId()) || candidate.Type != ResourceKinds.Type(kind) ||
                     (candidate.transform.position - purchaseOutlet).sqrMagnitude > OutletSqr) continue;
                 bought = candidate;
                 count++;
@@ -878,11 +915,12 @@ namespace YourBuddy
         private enum Phase { Fetch, Insert, Buy, Deliver, Search, Settle, Clear }
 
         // Whether a leg could be planned to, lately.
-        private readonly struct ReachMemo(Transform own, Phase stage, Vector3 point, bool reachable, float until)
+        private readonly struct ReachMemo(Transform own, Phase stage, Vector3 point, Vector3 origin, bool reachable, float until)
         {
             public readonly Transform Own = own;
             public readonly Phase Stage = stage;
             public readonly Vector3 Point = point;
+            public readonly Vector3 Origin = origin;
             public readonly bool Reachable = reachable;
             public readonly float Until = until;
         }
@@ -892,6 +930,7 @@ namespace YourBuddy
             internal readonly Phase Stage = stage;
             internal Shop? Shop;
             internal int Product;
+            internal bool LooseSupplyChecked;
             internal float InsertUntil;
             internal Transform? Floor;
             internal Vector3 FloorPoint;

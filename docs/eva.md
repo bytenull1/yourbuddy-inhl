@@ -11,6 +11,8 @@ Config: `EvaSuit`, `SuitFetch` (General, default on). Commands: `buddy_order out
 
 ---
 
+Suit fetch loads the target room before planning and checks that it is still loaded at pickup.
+
 ## 1. What the game has
 
 - **The suit is an item** (`Suit : Equipment`, the `Space_Suit` prefab): `Isolated`,
@@ -142,14 +144,17 @@ watcher puts it back and logs `EVA skin was lost` - that line in a capture names
 
 The `SuitFetch` urge, scheduled like tidying and weighed only while the buddy decides for itself and
 both `EvaSuit` and `SuitFetch` are on (`buddy_order fetchsuit` starts one now, whatever the settings):
-an isolated suit left on the docked station is carried back aboard and set down 1.5 m inside the
+an isolated suit left loose or in a display on the docked station is carried back aboard and set down 1.5 m inside the
 ship's inner airlock door - not in the chamber, whose next cycle would carry it out with you, and not
 at the airlock's own transform, which no node can see (the walk home was refused: `no way back to the
 ship`). It looks only while the buddy is aboard. A suit counts as left on the station by the room
 the game filed it under, else the floor under it - station rooms whose content is off while you are
-aboard included; the buddy loads the room when it gets there. A suit on a station you are not docked
-at is never a target: all four station interiors lie in the same place behind the ship, so it would
-lie inside the docked one, and its room cannot load (`Items.Loadable`). A suit it gave up on is left
+aboard included. Once the buddy picks a target, it loads that room so the reach plan can check
+its floor and colliders. A displayed suit is approached at the holder’s drop point and released
+once Buddy is in reach. A suit on a station you are not docked
+at is never a target. Buddy checks which station owns the suit before considering room load state,
+since undocked station interiors can overlap the docked one. If a reach plan fails, Buddy tries the next candidate.
+A suit it gave up on is left
 out for `FetchSkipSeconds`, so the next try takes another. It stops once two isolated suits are
 already yours or aboard (`EnoughSuitsAtHome`): the one you wear or carry (hands, belt, backpack),
 any lying aboard or shown in a locker aboard, and any a buddy aboard wears. It fetches while you

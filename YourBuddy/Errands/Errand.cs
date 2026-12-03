@@ -247,7 +247,7 @@ namespace YourBuddy
         /// tried. A target it cannot plan to is left out for SkipSeconds, and `failure` says why.
         /// </summary>
         protected SetOffResult SetOff<T>(T task, System.Action<T, NavPath?> begin, ref int plans, int maxPlans, ref string? failure,
-            bool onePlanPerFrame = false)
+            bool onePlanPerFrame = false, bool skipOnFailure = true)
             where T : ErrandLeg
         {
             if (Body.InReach(task))
@@ -264,8 +264,11 @@ namespace YourBuddy
             failure = Body.PlanReach(task, out NavPath plan);
             if (failure != null)
             {
-                Skips.Skip(task.Own, SkipSeconds);
-                Trace($"not {task.Name} at {task.TargetPoint:0.0}: {failure} - skipping it for {SkipSeconds:0}s");
+                if (skipOnFailure)
+                {
+                    Skips.Skip(task.Own, SkipSeconds);
+                    Trace($"not {task.Name} at {task.TargetPoint:0.0}: {failure} - skipping it for {SkipSeconds:0}s");
+                }
                 return SetOffResult.NoPlan;
             }
             begin(task, plan);

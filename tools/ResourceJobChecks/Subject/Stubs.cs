@@ -8,6 +8,8 @@ using Space.Enums;
 // Engine boundaries for executing the production resource job without Unity.
 namespace UnityEngine
 {
+    public readonly record struct EntityId(int Value);
+
     public class Component
     {
         public Transform transform = null!;
@@ -18,7 +20,7 @@ namespace UnityEngine
         public T GetComponent<T>() => Components.TryGetValue(typeof(T), out var value) ? (T)value : default!;
         public T GetComponentInParent<T>() => GetComponent<T>();
         public bool TryGetComponent<T>(out T value) { value = GetComponent<T>(); return value is not null; }
-        public int GetInstanceID() => GetHashCode();
+        public EntityId GetEntityId() => new(GetHashCode());
         public List<Component> Children = [];
         public void GetComponentsInChildren<T>(bool inactive, List<T> into) { foreach (Component c in Children) if (c is T t) into.Add(t); }
     }
@@ -68,7 +70,7 @@ public class Grabbable : Component
     public int BuyPrice = 50;
     public Transform? Parent;
     public int Saves;
-    public void SetParent(Transform t) { Parent = t; }
+    public void SetParentRoom(Room room) { Parent = room.ContentParent; }
     public void SavePosition() { Saves++; }
 }
 public class ResourceContainer : Component
@@ -77,7 +79,7 @@ public class ResourceContainer : Component
     public ResourceType Type;
     public int Value = 10, LoadingSpeed = 1;
 }
-public class ResourceController : Component
+public class RefillController : Component
 {
     public bool Initialized = true, Loading;
     public ResourceContainer? Current;
@@ -100,15 +102,15 @@ public class Reserve
     public bool Accept = true;
     public bool Reduce(int amount) { Calls++; LastAmount = amount; if (Accept) Value -= amount; return Accept; }
 }
-public class OxygenController : Reserve { public int RemainingOxygen => Value; public bool TryReduceOxygen(int n) => Reduce(n); }
-public class FuelController : Reserve { public int Fuel => Value; public bool TryConsumeFuel(int n) => Reduce(n); }
-public class ElectricityController : Reserve { public int Energy => Value; public bool TryReduceEnergy(int n) => Reduce(n); }
+public class OxygenManager : Reserve { public int RemainingOxygen => Value; public bool TryReduceOxygen(int n) => Reduce(n); }
+public class FuelManager : Reserve { public int Fuel => Value; public bool TryConsumeFuel(int n) => Reduce(n); }
+public class EnergyManager : Reserve { public int Energy => Value; public bool TryReduceEnergy(int n) => Reduce(n); }
 public class SpaceShip
 {
-    public ResourceController? CellController;
-    public OxygenController OxygenController = new();
-    public FuelController FuelController = new();
-    public ElectricityController ElectricityController = new();
+    public RefillController? RefillController;
+    public OxygenManager OxygenManager = new();
+    public FuelManager FuelManager = new();
+    public EnergyManager EnergyManager = new();
     public Pilot Autopilot = new();
 }
 public class Pilot { public string DockedStation = "station"; }
@@ -212,7 +214,7 @@ namespace YourBuddy
         public virtual void End() { }
         public virtual bool Holds(Transform t) => t == Own;
     }
-    internal class SkipList { public static HashSet<Transform> Skipped = []; public void Prune() { } public bool Has(Transform t) => Skipped.Contains(t); }
+    internal class SkipList { public static HashSet<Transform> Skipped = []; public void Prune() { } public bool Has(Transform t) => Skipped.Contains(t); public void Skip(Transform t, float duration) => Skipped.Add(t); }
     internal abstract class Errand(IErrandBody body)
     {
         protected IErrandBody Body = body;
@@ -233,12 +235,16 @@ namespace YourBuddy
         protected virtual string? WhyIdle => null;
         protected bool MayPlanNow => !Body.PlannedThisFrame;
         protected enum SetOffResult { InReach, Walking, NoPlan, NoPlansLeft, Later }
-        protected SetOffResult SetOff<T>(T leg, Action<T, NavPath?> begin, ref int plans, int max, ref string? failure, bool onePlanPerFrame = false) where T: ErrandLeg
+        protected SetOffResult SetOff<T>(T leg, Action<T, NavPath?> begin, ref int plans, int max, ref string? failure, bool onePlanPerFrame = false, bool skipOnFailure = true) where T: ErrandLeg
         {
             if (Body.InReach(leg)) { begin(leg, null); return SetOffResult.InReach; }
             if (onePlanPerFrame && !MayPlanNow) return SetOffResult.Later;
             failure = Body.PlanReach(leg, out NavPath plan);
-            if (failure != null) return SetOffResult.NoPlan;
+            if (failure != null)
+            {
+                if (skipOnFailure) Skips.Skip(leg.Own, SkipSeconds);
+                return SetOffResult.NoPlan;
+            }
             begin(leg, plan);
             return SetOffResult.Walking;
         }
@@ -267,9 +273,9 @@ namespace YourBuddy
         internal static class ResourceAccess
         {
             internal static bool Ready = true;
-            internal static ItemDetector? Slot(ResourceController c) => c.Slot;
-            internal static ResourceContainer? Current(ResourceController c) => c.Current;
-            internal static bool IsLoading(ResourceController c) => c.Loading;
+            internal static ItemDetector? Slot(RefillController c) => c.Slot;
+            internal static ResourceContainer? Current(RefillController c) => c.Current;
+            internal static bool IsLoading(RefillController c) => c.Loading;
         }
         internal static class ShopAccess
         {
@@ -289,7 +295,7 @@ namespace YourBuddy
         internal static Shop[] Shops() => NPC.Core.SceneScan.ThisFrame<Shop>();
         internal static List<ResourceContainer> Cells() => [.. NPC.Core.SceneScan.ThisFrame<ResourceContainer>()];
     }
-    internal static class ResourceStorage
+    internal static partial class ResourceStorage
     {
         internal static string LastBlocker = "blocked";
         internal static Vector3 Clearance(Vector3 size) => size;

@@ -3,11 +3,11 @@ using UnityEngine;
 namespace YourBuddy
 {
     /// <summary>
-    /// Smile and UnderTheSuit. Its skin flickers when you look it in the face. docs/anomalies.md#smile-and-underthesuit
+    /// Smile and Skinless. Its skin flickers when you look it in the face. docs/anomalies.md#smile-and-skinless
     /// </summary>
     public sealed partial class BuddyBehaviour
     {
-        // Smile and UnderTheSuit state, with the flicker's texture, what it wore, and the beat it is on. docs/anomalies.md#smile-and-underthesuit
+        // Smile and Skinless state, with the flicker's texture, what it wore, and the beat it is on. docs/anomalies.md#smile-and-skinless
         private Texture2D? flickerTexture = null;
         private Texture? flickerWearing = null;
         private bool flickerOn = false;
@@ -27,7 +27,7 @@ namespace YourBuddy
 
         /// <summary>
         /// Armed. The next time you look it in the face up close, the skin flickers for a blink, a bloody
-        /// grin on the visor or flesh with a face behind the glass. docs/anomalies.md#smile-and-underthesuit
+        /// grin on the visor or flesh with a face behind the glass. docs/anomalies.md#smile-and-skinless
         /// </summary>
         private string? StartFlicker(AnomalyKind kind, bool withYou)
         {

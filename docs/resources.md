@@ -6,7 +6,7 @@ The normal orders stay on one page. Choose **Resources** for six buttons:
 - **Buying**: allow or forbid purchases for enabled duties.
 - **Limit**: cycle the remaining shared spending allowance through 0, 1500, 3000, 6000 and 12000.
   One cell costs 750-1050 at the default price multiplier.
-- **Orders**: return to the flat orders page.
+- **Back**: return to the orders.
 
 Buttons update in place with NPC.Core's optional command-page interface. Replies are one line;
 Back shows the conversation log. There is no number editor: typed orders and door codes keep
@@ -20,12 +20,16 @@ The console has the same page: `buddy_order resources` shows the settings; `oxyg
 An enabled duty refills at or below 30% towards 80%. Oxygen means stored ship oxygen,
 not room atmosphere. The game's fixed transfer increments can overshoot the target.
 With Buying on and fewer than one usable matching cell aboard, Buddy recovers a loose
-station cell or buys one. A cell aboard he failed to reach in the last minute does not count. A shop cell priced over the allowance or your cash is named in the
+station cell or buys one. A cell aboard that Buddy cannot reach from his current position does not count. Before paying, he checks loose supplies again from the shop. A shop cell priced over the allowance or your cash is named in the
 report with its price. Existing supplies are preferred; closed containers are not opened.
 Buddy buys from in front of the shop: he walks up to its outlet and does not stand at its side
 or back, where he would run into the machine.
-When a refill is due, the cell it recovers or buys goes straight into the loader; otherwise
-it is stored aboard as a spare.
+If the supply or storage check takes several frames, Buddy keeps his place at the shop.
+He finishes checking for loose cells before continuing the storage check for the shop product.
+If a loose cell disappears during that check, Buddy starts checking the replacement's footprint.
+Before paying for a refill, Buddy rechecks that the loader can use the cell and that he has
+a route to it. If either check fails, he needs a clear, reachable storage spot aboard before
+he pays for the cell as a spare.
 A run brings back one cell. Every purchase must fit both the remaining allowance and the
 player's cash. Spending reduces the allowance; toggling Buying does not replenish it.
 
@@ -71,7 +75,9 @@ Resource and shop searches include switched-off rooms, like the sell and suit er
 is loaded before Buddy plans to it. Active objects come from `SceneScan.ThisFrame`; switched-off ones
 from a 5 s cache (`ResourceScan`).
 Cell candidates reuse a list; staged-item membership refreshes twice per second, immediately
-before buying, and is checked live before pickup. The loader's own slot counts a cell as staged only
+before buying, and is checked live before pickup. Reachability results expire when Buddy moves away
+from the point where it planned the route, so a failed search from the ship does not suppress a
+fresh search at the shop. The loader's own slot counts a cell as staged only
 while it lies in the slot's box: the game deactivates a cell it loads, so no trigger exit follows and
 the slot keeps listing every cell it ever ejected.
 After buying, verification waits for the next frame's snapshot instead of forcing a new scan.

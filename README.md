@@ -1,9 +1,9 @@
 # YourBuddy Mod
 
-A BepInEx 5 plugin that adds a player-like NPC companion to Isolated Inhale.
+A BepInEx 5 plugin that adds a player-like NPC companion to Isolated Inhale 0.9.0 (Mono).
 
-It was primarily created as a fun alternative to multiplayer, as the game's creator has
-no plans to add it anytime soon.
+This mod was originally created as an alternative to multiplayer, but whether it appears sooner or later,
+I think people will still be interested in playing with a bot sometimes.
 
 In theory it should make you less anxious. In practice, after a long time alone, someone always nearby is a
 bit unnerving. Try it yourself.
@@ -27,23 +27,44 @@ bit unnerving. Try it yourself.
   friend you woke up with. What it does, and when, is left for you to find out. Nothing it does happens twice
   in a save. Harmless difficulty has none; Normal and Expert grow darker as the story goes on.
 - **Mortal.** Deadly air or the Breathless can kill it; the body is a ragdoll you can carry.
-- **Navigation** on a bundled nav graph for the ship and every station, with doors, stairs and an in-game
-  node editor.
+- **Navigation** on generated ship waypoints and bundled station graphs, with doors and stairs.
+  The in-game node editor lets you edit station graphs.
 - **Saves** go to a `.buddy` file next to your save, so removing the mod leaves the save untouched.
 
 ---
 
 ## Installation
 
-1. Install **[BepInEx 5](https://github.com/BepInEx/BepInEx/releases)** next to the game's executable:
-   `BepInEx_win_x64_5.x.x.zip` on Windows, `BepInEx_linux_x64_5.x.x.zip` on Linux,
-   `BepInEx_macos_universal_5.x.x.zip` on macOS (next to the `.app`).
-2. Download the zip from [Releases](https://github.com/bytenull1/yourbuddy-inhl/releases) (contains
-   `YourBuddy.dll` and `NPC.Core.dll`) and extract it into `BepInEx/plugins/`.
-3. Launch the game. On Linux and macOS, start it through `run_bepinex.sh`, with `executable_name` set to
-   the game's `.x86_64` file or `.app` folder.
+1. Extract the matching [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/) archive into the game folder:
+   - **Windows x64:** `BepInEx_win_x64_5.4.23.6.zip` beside `IsolatedInhale.exe`;
+   - **Linux/macOS:** `BepInEx_linux_x64_5.4.23.6.zip` or `BepInEx_macos_universal_5.4.23.6.zip`, launch the game through `run_bepinex.sh`, setting `executable_name` to the `.x86_64` file or the `.app` folder.
+2. Extract the [YourBuddy](https://github.com/bytenull1/yourbuddy-inhl/releases)
+   directly into the same game folder.
+3. Launch the game.
 
 > To see the log while playing, set `Enabled = true` under `[Logging.Console]` in `BepInEx/config/BepInEx.cfg`.
+
+### Package layout
+
+```text
+<game folder>/
+└── BepInEx/
+    ├── patchers/
+    │   └── INHL.EntrypointPatcher.dll
+    └── plugins/
+        ├── NPC.Core.dll
+        └── YourBuddy.dll
+```
+
+If you install DLLs manually without the preloader patcher, set `[Preloader.Entrypoint]` in
+`BepInEx/config/BepInEx.cfg` before launching:
+
+```ini
+[Preloader.Entrypoint]
+Assembly = Assembly-CSharp.dll
+Type = SceneLoader
+Method = Awake
+```
 
 ---
 
@@ -83,6 +104,11 @@ energy, buy cells when none are aboard, and a spending limit. All are off by def
 every buddy shares them. A refill starts at 30% and stops at 80%. In the console: `buddy_order resources`. More in
 [resource duties](docs/resources.md).
 
+**Item rules.** In the window, **Items** lets you choose what Buddy tidies or sells. These choices are
+stored with your game, like Resources. **Defaults** restores disposable trash, empty packaging and trash boxes.
+Buddy leaves useful supplies such as food, charged cells, tools and suits out of its tidy and sell
+pickup queues. A sell station processes all sellable items already loaded into it.
+
 **Doors.** The buddy only uses codes you gave it, and only on keypads whose own code matches; the window tells you straight away whether a code opens any door it knows about. Codes are saved with your game. It plans a route around doors it cannot open, and if there is no other way, it waits for you.
 
 **Several buddies.** `buddy_spawn 3` replaces your buddies with three in a row: Buddy, Buddy 2 and Buddy 3.
@@ -96,11 +122,11 @@ goes to the buddy you last talked to or named.
 <details>
 <summary>The nav graph and node editor</summary>
 
-Wandering and long walks follow a node graph. **NPC.Core ships one for the ship and every station**, so
+Wandering and long walks follow a node graph. **NPC.Core generates ship waypoints and bundles station graphs**, so
 there is nothing to set up. To edit it, press `F8` in game - the editor, its keys and where your own graph is
 saved (`BepInEx/config/NPC.Core/nodegraph.json`) are described in
 [NPC.Core's README](https://github.com/bytenull1/npc-core-inhl#the-node-editor). A graph you edited under an
-older YourBuddy is carried over on first start.
+older YourBuddy is imported on first start. NPC.Core backs it up before saving over legacy ship records.
 
 To make the buddy use a staircase, put a Stair node (`T`) on the bottom and top landings and link them
 (`K`); check with `L` that the connection is there.
@@ -138,9 +164,9 @@ level, the bundled nav graph and the node editor keys belong to NPC.Core, in `co
 | `SuitFetch` | General | `true` | While docked, a buddy aboard fetches a space suit you left lying on the station and sets it down inside your ship's airlock, until two suits are yours or aboard. Needs `EvaSuit`. `buddy_order fetchsuit` starts a fetch now. |
 | `Snacks` | General | `true` | Now and then a buddy deciding for itself eats or drinks something nearby: from a container with food in it, or lying about. Never while you are hungry. `buddy_order snack` triggers one now. |
 | `SnackIntervalMinutes` | General | `13` | Roughly how many minutes pass between snacks (25% more or less each time) - tracks how often the player's own satiety needs topping up. |
-| `Tidying` | General | `true` | Now and then a buddy deciding for itself clears the rubbish: two to five pieces in a row, loose or out of a cupboard it closes again, into a trash can. `buddy_order tidy` starts a round now. |
+| `Tidying` | General | `true` | Now and then a buddy deciding for itself clears items allowed on the Items page: two to five pieces in a row, loose or out of a cupboard it closes again, into a trash can. `buddy_order tidy` starts a round now. |
 | `TidyIntervalMinutes` | General | `5` | Roughly how many minutes pass between tidying rounds (25% more or less each time). |
-| `SellTrash` | General | `true` | When trash boxes have piled up and a sell station is in reach, the buddy carries every one it can to the station, loads them and presses the button once - the money is yours. It only presses when nothing else sellable is in there and nobody is standing inside. `buddy_order sell` starts a run now. |
+| `SellTrash` | General | `true` | When items allowed on the Items page are nearby and a sell station is in reach, the buddy carries them to the station, loads them and presses the button once - the money is yours. It presses when nobody stands inside. The station sells all sellable items in its zone. `buddy_order sell` starts a run now. |
 | `ItemPlay` | General | `true` | Now and then, with nothing better to do, the buddy plays with something loose: carries it across the room, takes it into another room, or throws it about and fetches it back. One to three games in a row. `buddy_order play` starts a session now. |
 | `ItemPlayAnything` | General | `false` | What it may play with. Off: rubbish only. On: any loose object, your tools, food and cells included, which it will throw about like anything else. |
 | `ItemPlayIntervalMinutes` | General | `5` | Roughly how many minutes pass between play sessions (25% more or less each time). |
@@ -240,7 +266,7 @@ are in [docs/](docs/README.md).
 
 ## When will the mod be updated?
 
-- If major updates break something important (tested on version v0.8.9).
+- If major updates break something important.
 - If the map changes (AI node updates, such as when ObservingStation is released).
 - If enemy behavior changes or new enemies are added (aggro on the NPC).
 - If the AI needs improvement (the main focus is on navigation, the set of supported actions, and behavior).
@@ -270,7 +296,9 @@ The project is an SDK-style class library targeting **.NET Standard 2.1**, so no
 
 4. **Build the project**
    - From the command line, in the repository root: `dotnet build YourBuddy/YourBuddy.csproj -c Release`
-   - In Visual Studio / Rider: open `YourBuddy.slnx` and build the `Release` configuration.
+   - In Visual Studio / Rider: open `YourBuddy.slnx` for the sibling checkouts and build `Release`.
+     With only YourBuddy checked out, open `YourBuddy.Standalone.slnx` and use the DLL in `lib/`.
+     To select a particular DLL from the command line, pass `-p:NpcCoreAssembly=<absolute DLL path>`.
    - There is no framework/toolset mismatch to worry about - `netstandard2.1` builds the same way on any platform with the .NET SDK installed.
 
 5. **Output file**

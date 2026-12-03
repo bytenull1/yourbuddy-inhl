@@ -5,12 +5,15 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Node searches and station lookups the set pieces share to place the buddy and its doubles.
     /// </summary>
     public sealed partial class BuddyBehaviour
     {
         private static readonly List<Vector3> NodesFound = [];
+        private static readonly List<Vector3> ActiveNodes = [];
 
         /// <summary>
         /// Active ground nodes on `owner` (any when null), `min`..`max` from `center` on the flat and within
@@ -19,13 +22,9 @@ namespace YourBuddy
         private static List<Vector3> GroundNodes(Vector3 center, string? owner, float min, float max, float rise)
         {
             NodesFound.Clear();
-            for (int i = 0; i < NavGraph.NodeCount; i++)
+            NavGraph.CollectActiveNodes(ActiveNodes, owner, NodeType.Ground);
+            foreach (Vector3 node in ActiveNodes)
             {
-                if (!NavGraph.IsNodeActive(i) || NavGraph.GetNodeType(i) != NodeType.Ground) continue;
-
-                if (owner != null && NavGraph.GetNodeOwner(i) != owner) continue;
-
-                Vector3 node = NavGraph.GetNodeWorld(i);
                 if (Mathf.Abs(node.y - center.y) > rise) continue;
 
                 float d = FlatDistance(node, center);
@@ -70,7 +69,7 @@ namespace YourBuddy
         /// </summary>
         private static SpaceStation? StationNamed(string owner)
         {
-            foreach (SpaceStation station in Object.FindObjectsOfType<SpaceStation>())
+            foreach (SpaceStation station in Object.FindObjectsByType<SpaceStation>())
             {
                 if (station != null && station.gameObject.name == owner) return station;
             }

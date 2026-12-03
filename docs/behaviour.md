@@ -173,7 +173,7 @@ only the graph knows where they are.
 
 An autonomous wander keeps that owner for its whole bout. An ordered wander (`buddy_order wander`)
 starts on it too, and every `WanderBoutMin`..`Max` draws a side: each owner with an active indoor
-node is equally likely, the ship as much as the station.
+node is equally likely. This includes the ship when it has a generated waypoint.
 
 **Why.** Picking any node of either side favours the side with more nodes. Docked at Shipyard, 57
 station nodes against 16 ship ones: it reached the ship and left at once.

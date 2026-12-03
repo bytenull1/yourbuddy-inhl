@@ -1,6 +1,6 @@
 # AGENTS.md - rules for AI agents in this repository
 
-**YourBuddy** is a BepInEx 5 plugin for *Isolated Inhale* v0.8.9 (Unity 2022.1.20f1) that adds a
+**YourBuddy** is a BepInEx 5 plugin for *Isolated Inhale* 0.9.0 (Mono, Unity 6000.6.10f1) that adds a
 follower NPC. The game has **no navmesh and no AI navigation**; everything is custom.
 
 Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.md). The rules below apply to people too.

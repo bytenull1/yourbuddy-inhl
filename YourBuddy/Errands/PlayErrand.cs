@@ -9,6 +9,8 @@ using static YourBuddy.Items;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// Idle play with something loose. Carry it a few metres and put it down, or throw it across the room.
     /// docs/items.md §5
@@ -49,7 +51,6 @@ namespace YourBuddy
         /// </summary>
         private const float PlayDropFlat = 0.1f;
         private const float PlayDropAimHeight = 0.3f;
-        private const float PlayDropLift = 0.05f;
         private const float PlaySightHeight = 0.3f;
         /// <summary>
         /// Nothing is put down or tossed within this of an item zone or a trash can slot.
@@ -88,7 +89,7 @@ namespace YourBuddy
         private const float PlayThrowPlayerAngle = 35f;
         private const float PlayThrowPlayerDist = 8f;
         /// <summary>
-        /// An item set down (put back or at a carry's spot) is lowered at this pace, not dropped.
+        /// Items are lowered at this pace when the floor is obstructed or near a machine.
         /// </summary>
         private const float PlayLowerSpeed = 0.8f;
         private const float PlayLowerArrival = 0.03f;
@@ -98,6 +99,7 @@ namespace YourBuddy
         private static readonly List<Grabbable> PlayItems = [];
         private static readonly List<Bounds> PlayMachineZones = [];
         private static readonly List<Vector3> NodeBuffer = [];
+        private static readonly Collider[] LaunchOverlaps = new Collider[32];
         private static readonly RaycastHit[] ThrowHits = new RaycastHit[32];
 
         public override bool Enabled => YourBuddyPlugin.ConfigItemPlay.Value;
@@ -158,6 +160,7 @@ namespace YourBuddy
             /// </summary>
             public Vector3 ThrowDir;
             public float ThrowAfter;
+            public bool RetriedThrow;
             /// <summary>
             /// The game that ended, while Approach goes on choosing the session's next one.
             /// </summary>
@@ -373,7 +376,7 @@ namespace YourBuddy
 
             CollectContainerContents(here, PlaySearchRadius + ContainerMargin);
             foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>()) PutAwayItems.UnionWith(detector.Items);
-            CollectMachineZones();
+            CollectMachineZones(collectContents: true);
 
             foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
             {
@@ -395,18 +398,46 @@ namespace YourBuddy
         /// Every item zone and trash can slot, grown by PlayMachineClearance. Nothing is picked up, put down
         /// or thrown into one. docs/items.md §5
         /// </summary>
-        private static void CollectMachineZones()
+        private static void CollectMachineZones(bool collectContents = false)
         {
             PlayMachineZones.Clear();
             foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>()) AddMachineZone(detector.gameObject);
             foreach (ItemDestroyer slot in SceneScan.ThisFrame<ItemDestroyer>()) AddMachineZone(slot.gameObject);
+            foreach (SellStation station in SceneScan.ThisFrame<SellStation>())
+            {
+                if (station == null || !station.isActiveAndEnabled) continue;
+
+                InstantItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
+                if (detector == null) continue;
+
+                if (collectContents) PutAwayItems.UnionWith(detector.GetItemsInZone());
+                if (GameInternals.SellStationAccess.GetDetectionBoxes(detector) is not { } boxes) continue;
+
+                Transform frame = detector.transform;
+                foreach (DetectionBox box in boxes)
+                {
+                    // Match the live scan's unscaled box, including its transformed center offset.
+                    Vector3 center = frame.position + frame.TransformVector(box.centerOffset).normalized * box.centerOffset.magnitude;
+                    Vector3 right = frame.right * box.size.x;
+                    Vector3 up = frame.up * box.size.y;
+                    Vector3 forward = frame.forward * box.size.z;
+                    AddMachineZone(new Bounds(center, new Vector3(
+                        Mathf.Abs(right.x) + Mathf.Abs(up.x) + Mathf.Abs(forward.x),
+                        Mathf.Abs(right.y) + Mathf.Abs(up.y) + Mathf.Abs(forward.y),
+                        Mathf.Abs(right.z) + Mathf.Abs(up.z) + Mathf.Abs(forward.z))));
+                }
+            }
         }
 
         private static void AddMachineZone(GameObject zone)
         {
             if (!zone.TryGetComponent(out Collider collider) || !collider.enabled) return;
 
-            Bounds bounds = collider.bounds;
+            AddMachineZone(collider.bounds);
+        }
+
+        private static void AddMachineZone(Bounds bounds)
+        {
             bounds.Expand(PlayMachineClearance * 2f);
             PlayMachineZones.Add(bounds);
         }
@@ -490,6 +521,11 @@ namespace YourBuddy
                     if (!Body.StepIntoReach(task, out Vector3 move, out wantMove)) return move;
 
                     task.Phase = PlayPhase.Lift;
+                    if (task.ToSpot && IsTrash(task.Item))
+                    {
+                        task.PhaseUntil = Time.time;
+                        goto case PlayPhase.Lift;
+                    }
                     task.PhaseUntil = Time.time + (task.ToSpot ? ItemAimSeconds : ItemReachSeconds);
                     break;
                 case PlayPhase.Lift:
@@ -498,13 +534,12 @@ namespace YourBuddy
                     if (task.ToSpot)
                     {
                         float carried = Vector3.Distance(task.HomeCentre, task.DropAt);
-                        Lower(task, task.DropAt + Vector3.up * (Body.Hands.Extents.y + PlayDropLift), null,
-                              $"carried '{task.ItemLabel}' {carried:0.0}m and put it down");
+                        ReleasePlayItem(task, task.DropAt, $"carried '{task.ItemLabel}' {carried:0.0}m");
                         break;
                     }
                     return PickUp(task);
                 case PlayPhase.Aim:
-                    Body.StandFacing(Here + task.ThrowDir);
+                    if (task.ThrowDir != Vector3.zero) Body.StandFacing(Here + task.ThrowDir);
                     if (Time.time < task.ThrowAfter) return Vector3.zero;
 
                     if (Time.time < task.PhaseUntil &&
@@ -561,8 +596,8 @@ namespace YourBuddy
                 // The last throw of the game is not thrown but put down where it landed, so nothing is left lost.
                 if (task.Throws >= task.MaxThrows)
                 {
-                    Lower(task, Body.GroundPos(Body.Hands.Extents.y + PlayDropLift) + Body.Transform.forward * Body.Hands.Forward, null,
-                          $"threw '{task.ItemLabel}' {task.Throws} time(s), then put it down");
+                    Vector3 spot = Body.GroundPos(0f) + Body.Transform.forward * Body.Hands.Forward;
+                    ReleasePlayItem(task, spot, $"threw '{task.ItemLabel}' {task.Throws} time(s)");
                     return Vector3.zero;
                 }
                 AimThrow(task, PlayLiftSeconds);
@@ -574,7 +609,7 @@ namespace YourBuddy
             {
                 toSpot.Node = toSpot.StandPoint = Here;
                 toSpot.Phase = PlayPhase.Lift;
-                toSpot.PhaseUntil = Time.time + ItemLiftSeconds;
+                toSpot.PhaseUntil = IsTrash(task.Item) ? Time.time : Time.time + ItemLiftSeconds;
                 Body.Walk(toSpot, null);
                 return Vector3.zero;
             }
@@ -600,19 +635,50 @@ namespace YourBuddy
             task.Phase = PlayPhase.Aim;
             task.ThrowAfter = Time.time + lift;
             task.PhaseUntil = task.ThrowAfter + PlayAimSeconds;
+            task.RetriedThrow = false;
         }
 
         /// <summary>
-        /// Let go at the hands, flat out and tilted up, as the player's own throw does. Short of room the
-        /// item still leaves the hands, just not far.
+        /// Rechecks the release after turning. A held item has no active colliders.
         /// </summary>
         private void Throw(PlayTask task)
         {
-            Vector3 dir = task.ThrowDir.sqrMagnitude > 0.01f ? task.ThrowDir.normalized : Body.Transform.forward;
-            float room = ThrowRoom(dir);
+            Vector3 dir = task.ThrowDir;
+            Vector3 launch = Body.Hands.Point + Vector3.up * PlayThrowLift;
+            Vector3 origin = launch - Body.Transform.forward * Body.Hands.Forward;
+            Vector3 extents = Body.Hands.Extents;
+            float radius = Mathf.Max(0.02f, new Vector2(extents.x, extents.z).magnitude);
+            Vector3 half = new(radius, Mathf.Max(0.02f, extents.y), radius);
+            float room = dir == Vector3.zero ? 0f : ThrowRoom(dir);
+            if (room < 0.5f || PointsAtPlayer(dir) || !LaunchClear(origin, launch, half))
+            {
+                if (LaunchOverlap(origin, half))
+                {
+                    if (!task.RetriedThrow)
+                    {
+                        task.RetriedThrow = true;
+                        task.ThrowDir = ThrowDirection();
+                        task.ThrowAfter = Time.time + PlayAimSeconds;
+                        task.PhaseUntil = task.ThrowAfter;
+                        return;
+                    }
+
+                    if (ResourceStorage.TryLocalDrop(Body.FloorUnderBuddy(), half, task.Item.transform, out Vector3 point))
+                        Body.Hands.PutDown(point, Vector3.zero);
+                    else
+                        Body.Hands.Release();
+                    Leave($"'{task.ItemLabel}'", "the throw is still obstructed after turning");
+                    return;
+                }
+
+                Body.Hands.PutDown(origin, Vector3.zero);
+                Done(task, $"set down '{task.ItemLabel}' because the throw was obstructed");
+                return;
+            }
+
             float speed = Mathf.Lerp(PlayThrowSpeedMin, Random.Range(PlayThrowSpeedMin, PlayThrowSpeedMax),
                                      Mathf.Clamp01(room / PlayThrowClear));
-            Body.Hands.PutDown(Body.Hands.Point + Vector3.up * PlayThrowLift, dir * speed + Vector3.up * PlayThrowUpSpeed);
+            Body.Hands.PutDown(launch, dir * speed + Vector3.up * PlayThrowUpSpeed);
             task.Throws++;
             YourBuddyPlugin.Log.LogInfo($"[ai] Threw '{task.ItemLabel}' at {speed:0.0}m/s ({room:0.0}m clear ahead), " +
                                         $"throw {task.Throws} of {task.MaxThrows}");
@@ -622,26 +688,18 @@ namespace YourBuddy
 
         /// <summary>
         /// The clearest flat direction to throw in, tried at random from where the buddy faces. Never at the
-        /// player nearby, never into a machine. Its own facing when nothing is clear.
+        /// player nearby, never into a machine.
         /// </summary>
         private Vector3 ThrowDirection()
         {
-            Vector3 toPlayer = Vector3.zero;
-            Player? player = NpcPlayer.Pilot;
-            if (player != null && player.Controller != null)
-            {
-                toPlayer = player.Controller.CachedTransform.position - Here;
-                toPlayer.y = 0f;
-                if (toPlayer.sqrMagnitude > PlayThrowPlayerDist * PlayThrowPlayerDist) toPlayer = Vector3.zero;
-            }
             Vector3 forward = Body.Transform.forward;
-            Vector3 best = forward;
+            Vector3 best = Vector3.zero;
             float bestRoom = -1f;
             float turn = Random.Range(0f, 360f);
             for (int i = 0; i < PlayThrowDirections; i++, turn += 360f / PlayThrowDirections)
             {
                 Vector3 dir = Quaternion.Euler(0f, turn, 0f) * forward;
-                if (toPlayer != Vector3.zero && Vector3.Angle(dir, toPlayer) < PlayThrowPlayerAngle) continue;
+                if (PointsAtPlayer(dir)) continue;
 
                 float room = ThrowRoom(dir);
                 if (room <= bestRoom) continue;
@@ -652,6 +710,50 @@ namespace YourBuddy
             }
             return best;
         }
+
+        private bool PointsAtPlayer(Vector3 dir)
+        {
+            Player? player = NpcPlayer.Pilot;
+            if (player == null || player.Controller == null) return false;
+
+            Vector3 toPlayer = player.Controller.CachedTransform.position - Here;
+            toPlayer.y = 0f;
+            return toPlayer.sqrMagnitude <= PlayThrowPlayerDist * PlayThrowPlayerDist &&
+                Vector3.Angle(dir, toPlayer) < PlayThrowPlayerAngle;
+        }
+
+        private bool LaunchOverlap(Vector3 point, Vector3 half)
+        {
+            int count = Physics.OverlapBoxNonAlloc(point, half, LaunchOverlaps, Quaternion.identity,
+                NavProbe.ProbeLayers, QueryTriggerInteraction.Ignore);
+            if (count == LaunchOverlaps.Length) return true;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (BlocksThrow(LaunchOverlaps[i])) return true;
+            }
+            return false;
+        }
+
+        private bool LaunchClear(Vector3 origin, Vector3 launch, Vector3 half)
+        {
+            if (LaunchOverlap(origin, half) || LaunchOverlap(launch, half)) return false;
+
+            Vector3 delta = launch - origin;
+            int count = Physics.BoxCastNonAlloc(origin, half, delta.normalized, ThrowHits, Quaternion.identity,
+                delta.magnitude, NavProbe.ProbeLayers, QueryTriggerInteraction.Ignore);
+            if (count == ThrowHits.Length) return false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (BlocksThrow(ThrowHits[i].collider)) return false;
+            }
+            return true;
+        }
+
+        private bool BlocksThrow(Collider? hit) =>
+            hit != null && !hit.transform.IsChildOf(Body.Transform) &&
+            (Body.Hands.Item == null || !hit.transform.IsChildOf(Body.Hands.Item.transform));
 
         /// <summary>
         /// How far the item's sphere gets along `dir` before it meets anything but the buddy or itself,
@@ -669,12 +771,49 @@ namespace YourBuddy
             for (int i = 0; i < count; i++)
             {
                 Collider hit = ThrowHits[i].collider;
-                if (hit == null || hit.transform.IsChildOf(Body.Transform)) continue;
-                if (Body.Hands.Item != null && hit.transform.IsChildOf(Body.Hands.Item.transform)) continue;
+                if (!BlocksThrow(hit)) continue;
 
                 room = Mathf.Min(room, ThrowHits[i].distance);
             }
             return room;
+        }
+
+        /// <summary>
+        /// Releases disposable trash from the hands. Other play items use a checked placement. docs/items.md §5
+        /// </summary>
+        private void ReleasePlayItem(PlayTask task, Vector3 floorSpot, string action)
+        {
+            if (IsTrash(task.Item))
+            {
+                Body.Hands.Release();
+                Done(task, action + ", then let go");
+                return;
+            }
+
+            string done = action + ", then put it down";
+            CollectMachineZones();
+            Vector3 deck = Body.FloorUnderBuddy();
+            bool sameDeck = NavProbe.TryFloorHeight(floorSpot, out float floorY) && Mathf.Abs(floorY - deck.y) <= PlayDropFlat;
+            floorSpot.y = sameDeck ? floorY : deck.y;
+            Vector3 extents = Body.Hands.Extents;
+            float radius = new Vector2(extents.x, extents.z).magnitude;
+            Vector3 half = new(radius, extents.y, radius);
+            Vector3 drop = new(floorSpot.x, ItemPolicy.QuickDropCentreY(floorSpot.y, extents.y), floorSpot.z);
+            Bounds footprint = new(drop, half * 2f);
+            bool nearMachine = PlayMachineZones.Exists(zone => zone.Intersects(footprint));
+            ItemReleaseMode mode = ItemPolicy.ChooseReleaseMode(
+                ItemReleaseContext.PlayFloor, nearMachine, sameDeck);
+            if (mode == ItemReleaseMode.QuickFloorDrop && extents.sqrMagnitude > 0f &&
+                NavProbe.WalkLos(deck, floorSpot, PlayDropFlat) &&
+                ResourceStorage.Clear(drop, half, task.Item.transform, shipOnly: false,
+                    floorGap: drop.y - half.y - floorSpot.y))
+            {
+                Body.Hands.PutDown(drop, Vector3.zero);
+                Done(task, done);
+                return;
+            }
+            Vector3 lower = new(floorSpot.x, ItemPolicy.CarefulLowerCentreY(floorSpot.y, Body.Hands.Extents.y), floorSpot.z);
+            Lower(task, lower, null, done);
         }
 
         /// <summary>

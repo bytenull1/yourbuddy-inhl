@@ -18,10 +18,10 @@ public sealed class Checks(ITestOutputHelper output)
         void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; }
         ItemDetector slot = new() { transform = new() };
         slot.Components[typeof(BoxCollider)] = new BoxCollider { bounds = new Bounds { extents = Vector3.one * .5f } };
-        ResourceController loader = new() { transform = new(), Slot = slot };
-        SpaceShip ship = new() { CellController = loader };
+        RefillController loader = new() { transform = new(), Slot = slot };
+        SpaceShip ship = new() { RefillController = loader };
         GameManager.Instance.PlayerShip = ship;
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         ResourceDuty.Settings.Oxygen.Enabled = true;
         IErrandBody body = new();
         ResourceErrand job = new(body);
@@ -96,7 +96,7 @@ public sealed class Checks(ITestOutputHelper output)
         Check(body.Hands.Item == null && ResourceDuty.Owner == null, "newly staged cell is not picked up from another slot");
         foreach (string resource in new[] { "oxygen", "fuel", "energy" })
         {
-            Reserve reserve = resource == "oxygen" ? ship.OxygenController : resource == "fuel" ? ship.FuelController : ship.ElectricityController;
+            Reserve reserve = resource == "oxygen" ? ship.OxygenManager : resource == "fuel" ? ship.FuelManager : ship.EnergyManager;
             reserve.Value = 100;
             Check(BuddyResourceDebug.Drain([resource]).Contains("drained to 20%") && reserve.Value == 20 && reserve.LastAmount == 80, "drain uses selected game API");
             int calls = reserve.Calls;
@@ -115,10 +115,10 @@ public sealed class Checks(ITestOutputHelper output)
         Check(BuddyResourceDebug.Drain([]).StartsWith("Usage"), "missing argument rejected");
         Check(BuddyResourceDebug.Drain(["food"]).StartsWith("Usage"), "unknown resource rejected");
         Check(BuddyResourceDebug.Drain(["fuel", "extra"]).StartsWith("Usage"), "extra argument rejected");
-        ship.FuelController.Value = 100;
+        ship.FuelManager.Value = 100;
         Check(BuddyResourceDebug.Drain(["FUEL"]).Contains("drained"), "resource argument is case insensitive");
         // A spent cell is taken out once Buddy is at the loader with a charged one.
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         slot.Items.Clear();
         Grabbable freshItem = new() { transform = new() };
         ResourceContainer fresh = new() { transform = freshItem.transform };
@@ -141,14 +141,14 @@ public sealed class Checks(ITestOutputHelper output)
         spare.Components[typeof(Grabbable)] = spareItem;
         SceneScan.Snapshot<ResourceContainer>.Items = [spare];
         loader.Current = null;
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         IErrandBody spareBody = new();
         ResourceErrand spareJob = new(spareBody);
         Check(spareJob.TryStart(out _) && spareBody.Leg != null, "refill starts for the spare check");
         spareBody.Leg!.Approach(out _); // Fetch leg: picks up and plans the insert leg.
         loader.Current = spare;
         spareBody.Leg!.Approach(out _); // Insert leg: the loader holds the cell; loading starts.
-        ship.OxygenController.Value = 90;
+        ship.OxygenManager.Value = 90;
         ejections = loader.Ejections;
         spareBody.Leg!.Approach(out _); // Target reached.
         Check(loader.Ejections == ejections + 1 && ResourceDuty.Owner == spareJob && spareBody.Leg!.Describe().StartsWith("putting away"),
@@ -157,12 +157,12 @@ public sealed class Checks(ITestOutputHelper output)
         spareBody.Leg!.Approach(out _); // Settled: plans the fetch.
         Check(spareBody.Leg!.Name == "resource cell", "settled cell is fetched for storage");
         spareJob.Cancel("check done");
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         ResourceDuty.Settings.Paused = false;
         // An idle charged cell of the due kind is loaded where it is, not ejected.
         ResourceContainer idle = new() { transform = new(), Type = ResourceType.Oxygen };
         loader.Current = idle;
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         ejections = loader.Ejections;
         IErrandBody idleBody = new();
         ResourceErrand idleJob = new(idleBody);
@@ -216,7 +216,7 @@ public sealed class Checks(ITestOutputHelper output)
         stuck.Components[typeof(Grabbable)] = stuckItem;
         SkipList.Skipped.Add(stuckItem.transform);
         SceneScan.Snapshot<ResourceContainer>.Items = [stuck];
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         ResourceDuty.Settings.Buying = true;
         NpcPlayer.Pilot = new Player();
         ResourceDuty.Settings.Budget = 1500;
@@ -236,7 +236,7 @@ public sealed class Checks(ITestOutputHelper output)
         cylinder.Components[typeof(ResourceContainer)] = new ResourceContainer { Type = ResourceType.Oxygen };
         SceneScan.Snapshot<Shop>.Items = [new Shop { transform = new(), Items = [cylinder] }];
         SceneScan.Snapshot<ResourceContainer>.Items = [];
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         ResourceDuty.Settings.Buying = true;
         ResourceDuty.Settings.Budget = 100;
         ResourceErrand shopJob = new(new IErrandBody());
@@ -250,7 +250,7 @@ public sealed class Checks(ITestOutputHelper output)
         far.Components[typeof(Grabbable)] = farItem;
         SceneScan.Snapshot<ResourceContainer>.Items = [far];
         loader.Current = null;
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         IErrandBody farBody = new() { Near = false };
         ResourceErrand farJob = new(farBody);
         Check(!farJob.TryStart(out string parked) && farJob.Resuming && farBody.Plans == 1 && farBody.Leg == null && parked.Contains("one plan a frame"),
@@ -275,7 +275,7 @@ public sealed class Checks(ITestOutputHelper output)
         ResourceStorage.Floor = p => p.x < 2.5f ? routeFloor : storageFloor;
         ResourceStorage.IsClear = true;
         loader.Current = null;
-        ship.OxygenController.Value = 100;
+        ship.OxygenManager.Value = 100;
         ResourceDuty.Settings.Buying = true;
         ResourceDuty.Settings.Budget = 1500;
         NpcPlayer.Pilot = new Player();
@@ -313,7 +313,7 @@ public sealed class Checks(ITestOutputHelper output)
         SceneScan.Snapshot<ResourceContainer>.Items = [ejectedCell];
         SceneScan.Snapshot<ItemDetector>.Items = [slot];
         loader.Current = null;
-        ship.OxygenController.Value = 20;
+        ship.OxygenManager.Value = 20;
         IErrandBody ejectedBody = new();
         ResourceErrand ejectedJob = new(ejectedBody);
         Check(ejectedJob.TryStart(out _) && ejectedBody.Leg?.Name == "resource cell", "a cell the slot still lists after ejecting it is a candidate");
@@ -339,7 +339,7 @@ public sealed class Checks(ITestOutputHelper output)
             ResourceStorage.Spots = [];
             ResourceStorage.Probes = int.MaxValue;
             Items.Blocker = item => null;
-            ship.OxygenController.Value = 20;
+            ship.OxygenManager.Value = 20;
             loader.Current = null;
             loader.Loading = false;
             slot.isActiveAndEnabled = true;
@@ -414,10 +414,10 @@ public sealed class Checks(ITestOutputHelper output)
 
         var target = Loading();
         ejectedBefore = loader.Ejections;
-        ship.OxygenController.Value = 79;
+        ship.OxygenManager.Value = 79;
         Step(target.Body);
         Check(ResourceDuty.Owner == target.Job && loader.Ejections == ejectedBefore, "below the target the loading goes on");
-        ship.OxygenController.Value = 80;
+        ship.OxygenManager.Value = 80;
         Step(target.Body);
         Check(loader.Ejections == ejectedBefore + 1 && ResourceDuty.Status.Contains("target reached"), "at the target the cell comes out as a spare");
         target.Job.Cancel("check done");
@@ -434,7 +434,7 @@ public sealed class Checks(ITestOutputHelper output)
         var full = Refill();
         Step(full.Body); // Reaches into the slot.
         full.Cell.LoadingSpeed = 50;
-        ship.OxygenController.Value = 60;
+        ship.OxygenManager.Value = 60;
         loader.Current = full.Cell;
         ejectedBefore = loader.Ejections;
         Step(full.Body);
@@ -472,9 +472,17 @@ public sealed class Checks(ITestOutputHelper output)
             "a cell moved a metre since planning is not picked up");
 
         // Purchases: a due refill with no cell anywhere buys one at x 0's shop for 750.
-        (ResourceErrand Job, IErrandBody Body, Shop Shop) Shopping()
+        (ResourceErrand Job, IErrandBody Body, Shop Shop) Shopping(bool spare = false, bool planLoader = false)
         {
             Calm();
+            if (spare)
+            {
+                ship.OxygenManager.Value = 100;
+                BoxCollider floor = new() { transform = new() };
+                ResourceStorage.Spots = [new(3, 0, 0), new(4, 0, 0)];
+                ResourceStorage.Floor = _ => floor;
+                ResourceStorage.IsClear = true;
+            }
             Grabbable sold = new() { transform = new() };
             ResourceContainer soldCell = new() { transform = sold.transform, Type = ResourceType.Oxygen };
             soldCell.Components[typeof(Grabbable)] = sold;
@@ -488,6 +496,7 @@ public sealed class Checks(ITestOutputHelper output)
             ResourceDuty.Settings.Buying = true;
             ResourceDuty.Settings.Budget = 1500;
             IErrandBody walker = new();
+            if (planLoader) walker.NearAt = leg => leg.Name != "ship loader";
             ResourceErrand run = new(walker);
             Check(run.TryStart(out _) && walker.Leg?.Name == "resource shop", "setup: the run walks to the shop");
             return (run, walker, shop);
@@ -497,6 +506,121 @@ public sealed class Checks(ITestOutputHelper output)
             if (NpcPlayer.Pilot == null) throw new InvalidOperationException("no pilot");
             return NpcPlayer.Pilot;
         }
+
+        var hallItem = new Grabbable { transform = new() { position = new(2, 0, 0) } };
+        var hallCell = new ResourceContainer { transform = hallItem.transform, Type = ResourceType.Oxygen };
+        hallCell.Components[typeof(Grabbable)] = hallItem;
+        var hall = Shopping();
+        NpcVessels.Owners[hallItem.transform] = "station";
+        SceneScan.Snapshot<ResourceContainer>.Items = [hallCell];
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic;
+        var findCell = typeof(ResourceErrand).GetMethod("FindCell", hidden | System.Reflection.BindingFlags.Instance)
+            ?? throw new InvalidOperationException("No cell search");
+        hall.Body.NearAt = leg => leg.Own != hallItem.transform;
+        hall.Body.FailAt = leg => leg.Own == hallItem.transform ? "a door I cannot open" : null;
+        Time.frameCount++;
+        Check(findCell.Invoke(hall.Job, null) is false, "the real cell search fails from the ship");
+        hall.Body.Transform.position = new(2, 0, 0);
+        hall.Body.NearAt = null;
+        hall.Body.FailAt = null;
+        Time.frameCount++;
+        hall.Body.Leg!.Approach(out _); // Shopping established the shop leg.
+        Check(Pilot().CashSystem.Cash == 1000 && hall.Body.Leg?.Name == "resource cell",
+            $"an earlier failed reach from the ship does not hide a hall cell when Buddy reaches the shop (cash={Pilot().CashSystem.Cash}, leg={hall.Body.Leg?.Name}, status={ResourceDuty.Status})");
+        hall.Body.FinishRoute();
+
+        var waitingShop = Shopping(spare: true);
+        Grabbable productAtShop = (waitingShop.Shop.Items ?? throw new InvalidOperationException("no shop stock"))[0];
+        NpcHands.Measured[productAtShop.gameObject] = new Bounds { extents = Vector3.one * .4f, size = Vector3.one * .8f };
+        Grabbable blockedItem = new() { transform = new() { position = new(2, 0, 0) } };
+        ResourceContainer blockedCell = new() { transform = blockedItem.transform, Type = ResourceType.Oxygen };
+        blockedCell.Components[typeof(Grabbable)] = blockedItem;
+        NpcVessels.Owners[blockedItem.transform] = "station";
+        SceneScan.Snapshot<ResourceContainer>.Items = [blockedCell];
+        waitingShop.Body.NearAt = leg => leg.Name != "resource cell";
+        waitingShop.Body.FailAt = leg => leg.Name == "resource cell" ? "door shut" : null;
+        ResourceStorage.ClearAt = (p, item) => item == blockedItem.transform || p.x == 4;
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(waitingShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && waitingShop.Body.Plans == 0 && waitingShop.Body.Leg?.Name == "resource shop",
+            "a pending loose-cell check keeps the shop leg and does not spend");
+        ResourceStorage.Probes = 2;
+        Time.frameCount++;
+        Step(waitingShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && waitingShop.Body.Plans == 1 && waitingShop.Body.Leg?.Name == "resource shop",
+            "a blocked loose cell gives way to the shop product's pending storage check");
+        ResourceStorage.Probes = 1;
+        Time.frameCount++;
+        Step(waitingShop.Body);
+        Check(Pilot().CashSystem.Cash == 250 && waitingShop.Body.Plans == 1 && waitingShop.Body.Leg?.Name == "resource shop",
+            "the shop resumes its own footprint check and buys once without reopening the loose-cell search");
+        waitingShop.Job.Cancel("check done");
+
+        var vanishedSupply = Shopping(spare: true);
+        Grabbable largerProduct = (vanishedSupply.Shop.Items ?? throw new InvalidOperationException("no shop stock"))[0];
+        NpcHands.Measured[largerProduct.gameObject] = new Bounds { extents = Vector3.one * .4f, size = Vector3.one * .8f };
+        SceneScan.Snapshot<ResourceContainer>.Items = [blockedCell];
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(vanishedSupply.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && vanishedSupply.Body.Leg?.Name == "resource shop",
+            "waiting for an unfinished loose-cell footprint does not spend");
+        SceneScan.Snapshot<ResourceContainer>.Items = [];
+        ResourceStorage.Probes = 2;
+        Time.frameCount++;
+        Step(vanishedSupply.Body);
+        Check(Pilot().CashSystem.Cash == 250, "a vanished loose cell does not hold up the shop product's storage probe");
+        vanishedSupply.Job.Cancel("check done");
+
+        var revokedWhileProbing = Shopping(spare: true);
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(revokedWhileProbing.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && revokedWhileProbing.Body.Leg?.Name == "resource shop",
+            "the shop product's pending storage probe leaves the purchase unpaid");
+        ResourceDuty.Settings.Budget = 749;
+        ResourceStorage.Probes = int.MaxValue;
+        Time.frameCount++;
+        Step(revokedWhileProbing.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && ResourceDuty.Owner == null,
+            "reducing the allowance during the probe prevents payment");
+
+        var occupiedAtShop = Shopping();
+        loader.Current = new ResourceContainer { Type = ResourceType.Energy, transform = new() };
+        loader.Loading = true;
+        Step(occupiedAtShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && ResourceDuty.Owner == null &&
+            ResourceDuty.Status.Contains("no clear storage route"), "an occupied loader and no storage prevent payment");
+
+        var routeLostAtShop = Shopping(planLoader: true);
+        routeLostAtShop.Body.FailAt = leg => leg.Name == "ship loader" ? "door shut" : null;
+        Time.frameCount++;
+        Step(routeLostAtShop.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && ResourceDuty.Owner == null,
+            "losing a previously planned loader route prevents payment even at the same origin");
+
+        var fallbackStorage = Shopping();
+        ship.OxygenManager.Value = 100;
+        BoxCollider fallbackFloor = new() { transform = new() };
+        ResourceStorage.Spots = [new(3, 0, 0)];
+        ResourceStorage.Floor = _ => fallbackFloor;
+        ResourceStorage.IsClear = true;
+        ResourceStorage.Probes = 0;
+        Time.frameCount++;
+        Step(fallbackStorage.Body);
+        Check(Pilot().CashSystem.Cash == 1000 && fallbackStorage.Body.Leg?.Name == "resource shop",
+            "a refill that is no longer due waits for the spare storage probe");
+        ResourceStorage.Probes = 1;
+        Time.frameCount++;
+        Step(fallbackStorage.Body);
+        Check(Pilot().CashSystem.Cash == 250, "a clear storage fallback allows the purchase");
+        ResourceStorage.Probes = int.MaxValue;
+        Time.frameCount++;
+        Step(fallbackStorage.Body);
+        Step(fallbackStorage.Body);
+        Check(fallbackStorage.Body.Leg?.Name == "ship storage", "the purchased spare goes to storage instead of the loader");
+        fallbackStorage.Job.Cancel("check done");
 
         var front = Shopping();
         Check(front.Body.Leg?.StandAllowed(new(0, 0, 1)) == true && front.Body.Leg?.StandAllowed(new(.6f, 0, 1)) == true,
@@ -579,7 +703,7 @@ public sealed class Checks(ITestOutputHelper output)
             stationCell.Components[typeof(Grabbable)] = item;
             NpcVessels.Owners[item.transform] = "station";
             SceneScan.Snapshot<ResourceContainer>.Items = [stationCell];
-            ship.OxygenController.Value = 100;
+            ship.OxygenManager.Value = 100;
             ResourceDuty.Settings.Buying = true;
             ResourceDuty.Settings.Budget = 1500;
             NpcPlayer.Pilot = new Player();
@@ -880,7 +1004,7 @@ public sealed class Checks(ITestOutputHelper output)
         Calm();
 
         // Ship stock: only usable cells of the kind aboard count against a restock.
-        ship.OxygenController.Value = 100;
+        ship.OxygenManager.Value = 100;
         ResourceDuty.Settings.Buying = true;
         ResourceContainer stockDataless = MakeCell(new(1, 0, 0)), stockFuel = MakeCell(new(1, 0, 0), type: ResourceType.Fuel);
         ResourceContainer stockEmpty = MakeCell(new(1, 0, 0), 0), stockOff = MakeCell(new(1, 0, 0)), stockStation = MakeCell(new(1, 0, 0));
@@ -932,8 +1056,8 @@ public sealed class Checks(ITestOutputHelper output)
 
         // Kinds take turns: after an oxygen run the next try goes on from fuel, then energy.
         ResourceDuty.Settings.Fuel.Enabled = ResourceDuty.Settings.Energy.Enabled = true;
-        ship.FuelController.Value = 20;
-        ship.ElectricityController.Value = 20;
+        ship.FuelManager.Value = 20;
+        ship.EnergyManager.Value = 20;
         SceneScan.Snapshot<ResourceContainer>.Items =
             [MakeCell(new(1, 0, 0), 10), MakeCell(new(2, 0, 0), 10, ResourceType.Fuel), MakeCell(new(3, 0, 0), 10, ResourceType.Energy)];
         IErrandBody turns = new();
@@ -943,12 +1067,12 @@ public sealed class Checks(ITestOutputHelper output)
         Time.frameCount++;
         Check(turnJob.TryStart(out _) && turns.Leg?.Describe() == "refilling fuel", "the next try starts with fuel");
         turnJob.Cancel("check done");
-        ship.FuelController.Value = 100;
+        ship.FuelManager.Value = 100;
         Time.frameCount++;
         Check(turnJob.TryStart(out _) && turns.Leg?.Describe() == "refilling energy", "with fuel full, the next after fuel is energy, not oxygen");
         turnJob.Cancel("check done");
         ResourceDuty.Settings.Fuel.Enabled = ResourceDuty.Settings.Energy.Enabled = false;
-        ship.ElectricityController.Value = 100;
+        ship.EnergyManager.Value = 100;
         Calm();
 
         // A cell Buddy could not set down is held, duties paused, until a later try finds floor for it.
@@ -1033,9 +1157,9 @@ public sealed class Checks(ITestOutputHelper output)
 
         // More of TryStartDuty: each kind starts clean, reports why nothing started, and restocks only when it may.
         Calm();
-        ship.OxygenController.Value = 100;
+        ship.OxygenManager.Value = 100;
         ResourceDuty.Settings.Fuel.Enabled = true;
-        ship.FuelController.Value = 20;
+        ship.FuelManager.Value = 20;
         ResourceDuty.Settings.Buying = true;
         ResourceDuty.Settings.Budget = 1500;
         NpcPlayer.Pilot = new Player();
@@ -1044,9 +1168,9 @@ public sealed class Checks(ITestOutputHelper output)
         Check(new ResourceErrand(fueler).TryStart(out _) && fueler.Leg?.Describe() == "refilling fuel",
             "a failed oxygen restock leaves nothing behind for the fuel refill");
         ResourceDuty.Settings.Fuel.Enabled = false;
-        ship.FuelController.Value = 100;
+        ship.FuelManager.Value = 100;
         Calm();
-        ship.OxygenController.Value = 100;
+        ship.OxygenManager.Value = 100;
         ResourceDuty.Settings.Buying = true;
         NpcPlayer.Pilot = new Player();
         SceneScan.Snapshot<ResourceContainer>.Items = [];
@@ -1063,7 +1187,7 @@ public sealed class Checks(ITestOutputHelper output)
         Check(!new ResourceErrand(new IErrandBody()).TryStart(out _) && ResourceDuty.Status.Contains("loader occupied"),
             "a try for a due refill names the busy loader");
         Store(new Vector3(3, 0, 0));
-        ship.OxygenController.Value = 100;
+        ship.OxygenManager.Value = 100;
         ResourceDuty.Settings.Buying = true;
         ResourceDuty.Settings.Budget = 1500;
         NpcPlayer.Pilot = new Player();

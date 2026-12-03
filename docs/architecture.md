@@ -38,11 +38,10 @@ the buddy through a few `internal` members, never its fields.
 | `BuddyBehaviour.Modes.cs` | `UpdateFollow` (on the agent's `Pursue`), `UpdateRoute` (on `SimpleAdvance`), `FinishRoute`, `StartRoute`, `SetMode`, the reach task in hand | `NpcAgent` | [behaviour](behaviour.md) |
 | `BuddyBehaviour.Fear.cs` | seeing the Breathless, stress, `FearState`, `HoldBackFromMonster`, the `Flee` mode | `NavProbe`, `NavGraph`, `GameInternals` | [fear](fear.md) |
 | `BuddyBehaviour.Hide.cs` | hiding in a closet or locker: walk, teleport in/out, doors, who ends it | `NpcAgent` | [fear](fear.md) |
-| `BuddyBehaviour.Anomaly.cs` | acting out an anomaly: starting one (`TryStartAnomaly`), the per-frame update, holds while watched, `EndAnomaly`, `Speak`; each set piece's own fields, constants and steps are in `BuddyBehaviour.Anomaly.<Name>.cs` (Sleeper, Shipyard, Doors, Stare, Vanish, Pipe, Move, Flicker, Nodes, Later) | `PlayerView`, `BuddyGore`, `ScareSounds`, NPC.Core's `NpcInteraction` | [anomalies](anomalies.md) |
+| `BuddyBehaviour.Anomaly.cs` | acting out an anomaly: starting one (`TryStartAnomaly`), the per-frame update, holds while watched, `EndAnomaly`, `Speak`; each set piece's own fields, constants and steps are in `BuddyBehaviour.Anomaly.<Name>.cs` (Shipyard, Stare, Vanish, Pipe, Move, Flicker, Nodes, Later) | `PlayerView`, `BuddyGore`, `ScareSounds`, NPC.Core's `NpcInteraction` | [anomalies](anomalies.md) |
 | `AnomalyDirector.cs` | when an anomaly happens and how far it may go: difficulty, the game's event tier, the roll, cooldown, the draw; the player's stress | `BuddyBehaviour`, `GameManager.EventSystem` | [anomalies](anomalies.md#1-how-often-and-how-far) |
 | `Anomaly.cs`, `AnomalyLines.cs` | the catalogue (`AnomalyKind`, severity, weight, once only) and what the buddy says | - | [anomalies](anomalies.md#2-the-anomalies) |
 | `AnomalyMemory.cs` | the kinds a save has had and the lines said, kept in the sidecar | `BuddySaveFile` | [anomalies](anomalies.md#once-per-save) |
-| `BuddyDouble.cs` | a copy of the buddy's body with nothing else: the sleeper | - | [anomalies](anomalies.md#sleeper) |
 | `AnomalyProps.cs`, `BbModel.cs` | the meat and blood an anomaly leaves, never saved; a Blockbench model read from the dll | `GameInternals`, Newtonsoft | [anomalies](anomalies.md#the-mess-and-the-meat-model) |
 | `ModSounds.cs`, `MeatSounds.cs` | the mod's own embedded sounds, played through FMOD; the meat's squelches | - | [anomalies](anomalies.md#5-sounds) |
 | `PlayerView.cs`, `ScareSounds.cs`, `BuddyGore.cs` | what the player sees; the game's FMOD events borrowed; the bloody texture and the flickers' overlays | `NavProbe`, `GameInternals`, `BuddySkin` | [anomalies](anomalies.md#4-being-seen) |
@@ -59,7 +58,7 @@ the buddy through a few `internal` members, never its fields.
 | `TidyErrand.cs` | a tidying round: several pieces of trash to a trash can | `IErrandBody`, `Items`, `GameInternals` | [items](items.md) |
 | `SellErrand.cs` | a selling run: nearby trash boxes into one sell station, one press per load | `IErrandBody`, `Items`, NPC.Core's `SellPens`, `GameInternals` | [items](items.md) |
 | `PlayErrand.cs` | a play session: carry near, carry far, or throw and fetch | `IErrandBody`, `Items`, `NavProbe` | [items](items.md) |
-| `Items.cs` | item rules every errand shares: `IsTrash`, `IsPlaything`, `TakeBlocker`, `InReachBand`, `ContainersNear` and their doors, `ShuffleNearest`, the item-reach constants | `GameInternals` | [items](items.md) |
+| `Items.cs`, `ItemPolicy.cs`, `ItemPolicyMenu.cs` | item rules every errand shares: `TidyItemFilter` / `SellItemFilter`, item classification, talk-window Items page, release mode, sell-slot math, `TakeBlocker`, `InReachBand`, `ContainersNear` and their doors, `ShuffleNearest`, item-reach constants | `GameInternals` | [items](items.md) |
 | `ResourceErrand.cs`, `ResourceErrand.Storage.cs` | resource duties: refilling the loader, restocking, storing a spare; one buddy owns the loader at a time. `StorageSearch` finds the spare's spot over several frames | `IErrandBody`, `ResourceDuty`, `ResourceStorage`, `GameInternals` | [resources](resources.md) |
 | `ResourceDuty.cs`, `ResourceDutySettings.cs`, `ResourceKinds.cs`, `ResourceDutyMenu.cs` | the shared owner and status, the save's settings, the oxygen/fuel/energy table, the talk window's Resources page | `BuddyConversation` | [resources](resources.md) |
 | `ResourceScan.cs`, `ResourceStorage.cs`, `ResourceProbeBudget.cs` | shops and cells, switched-off rooms included; clear floor for a spare; four floor probes a frame | `SceneSweeps`, `NavProbe` | [resources](resources.md#scans-and-storage) |
@@ -118,7 +117,7 @@ The buddy's answers:
 |---|---|
 | `SlowPhase` | 0: loads every room holding a sell station while `SellTrash` is on; 2: `UpdateFear`; 3: the decider (`UpdateAutonomy`) and `LifeSupport.Update` |
 | `OverrideMovement` | in the talk window: hold still facing you; an anomaly that holds the body (`AnomalyHoldsBody`); hiding, but not on the walk there: `UpdateHide` |
-| `Steer` | the walk to a hiding spot or an anomaly's walk (`WalkAnomalyLeg`: to a window, a wall, through a door), else the mode: Follow → `UpdateFollow` (`Pursue`), Wander → `Wander` on `wanderOwner`, avoiding nodes near the monster while not Calm, Route → `UpdateRoute`, Stay → `Stay`, Flee → `UpdateFlee` |
+| `Steer` | the walk to a hiding spot or an anomaly's walk (`WalkAnomalyLeg`: to a window, a wall, or running off), else the mode: Follow → `UpdateFollow` (`Pursue`), Wander → `Wander` on `wanderOwner`, avoiding nodes near the monster while not Calm, Route → `UpdateRoute`, Stay → `Stay`, Flee → `UpdateFlee` |
 | `Constrain` | `HoldBackFromMonster` |
 | `Activity` | per mode: [behaviour.md §4](behaviour.md#4-every-place-that-reads-mode-outside-the-dispatch-switch) |
 | `TryIdleFacing` | the monster above Calm, else where an anomaly looks (`AnomalyFaces`), else you in Follow |

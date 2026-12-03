@@ -6,6 +6,8 @@ using UnityEngine;
 
 namespace YourBuddy
 {
+    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
     /// <summary>
     /// WindowStare and WallStare. It walks up to a window or into a corner and stares. docs/anomalies.md#windowstare-and-wallstare
     /// </summary>
@@ -178,7 +180,7 @@ namespace YourBuddy
 
 
         /// <summary>
-        /// Steer while it walks to a window, a corner or through a door. The plan, then a straight stretch
+        /// Steer while it walks to a window or a corner, or runs off. The plan, then a straight stretch
         /// to the stand point.
         /// </summary>
         private Vector3 WalkAnomalyLeg(out bool wantMove)
@@ -186,15 +188,14 @@ namespace YourBuddy
             wantMove = false;
             if (Time.time > anomalyGiveUpAt)
             {
-                if (anomaly == AnomalyKind.ShutDoors) NextDoorOrEnd("that door took too long");
-                else if (anomaly == AnomalyKind.Bloody) StopBloodyRun();
+                if (anomaly == AnomalyKind.Bloody) StopBloodyRun();
                 else if (anomaly == AnomalyKind.Meat) StopCaughtRun();
                 else EndAnomaly("the walk there took too long");
 
                 return Vector3.zero;
             }
-            // Running from you after the robot, and round the doors; a walk otherwise.
-            float speed = anomaly is AnomalyKind.BotTalk or AnomalyKind.Bloody or AnomalyKind.Meat or AnomalyKind.ShutDoors
+            // Running from you after the robot, bloody, or caught; a walk otherwise.
+            float speed = anomaly is AnomalyKind.BotTalk or AnomalyKind.Bloody or AnomalyKind.Meat
                 ? agent.WalkSpeed * FleeSpeedFactor
                 : agent.WalkSpeed;
             if (agent.HasPlanLeft)
@@ -210,8 +211,6 @@ namespace YourBuddy
             {
                 anomalyWalking = false;
                 agent.ClearMoveTarget();
-                // On to the next door at once; the agent shuts this one behind it.
-                if (anomaly == AnomalyKind.ShutDoors) return Vector3.zero;
                 if (anomaly == AnomalyKind.BotTalk)
                 {
                     anomalyStep = 3;
