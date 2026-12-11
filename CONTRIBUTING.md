@@ -37,12 +37,15 @@ More on logs: [docs/logging.md](docs/logging.md).
    [YourBuddy/lib/README.md](YourBuddy/lib/README.md). They are not redistributed. YourBuddy is built
    on [NPC.Core](https://github.com/bytenull1/npc-core-inhl): clone it beside this repository
    (`../npc-core-inhl`) and both build together, or put its `NPC.Core.dll` into `YourBuddy/lib/` too.
-3. Build:
-   ```bash
-   dotnet build YourBuddy/YourBuddy.csproj -c Release
-   ```
+3. Choose the solution for your dependency setup. Use `dotnet build YourBuddy/YourBuddy.slnx -c Release`
+   with the neighboring NPC.Core checkout, or
+   `dotnet build YourBuddy/YourBuddy.Standalone.slnx -c Release` with `YourBuddy/lib/NPC.Core.dll`. If both the DLL and the neighboring checkout are present, pass
+   `-p:NpcCoreAssembly=<absolute-path-to-NPC.Core.dll>` to select the DLL explicitly.
+   Use `-c Debug` for the Debug build.
 4. Copy `YourBuddy/bin/Release/netstandard2.1/YourBuddy.dll` to `BepInEx/plugins/`, with NPC.Core's
-   `NPC.Core.dll` beside it (close the game first - it locks the file).
+   `NPC.Core.dll` beside it. Close the game before copying the files. Use the
+   `INHL.EntrypointPatcher.dll` from the NPC.Core release or its patcher project for
+   `BepInEx/patchers/` in the game and in release packages.
 
 Optional, for reading the game's own code and scene: [docs/game-sources.md](docs/game-sources.md).
 The decompile and exports are the game developer's work and must never be committed.
