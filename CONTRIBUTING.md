@@ -67,10 +67,11 @@ The decompile and exports are the game developer's work and must never be commit
 - **Keep changes small** and focused on one problem.
 - **Build clean.** Debug and Release must both build; every warning is an error. `global.json` asks for
   any .NET 10 SDK; the project file pins the language version.
-- **Run the checks** CI runs: `python tools/doccheck.py` (doc links, anchors, `reference.md`
-  constants) and the [check harnesses](#check-harnesses).
-- **Test in the game.** Say in the pull request what you tried. For navigation, test stairs and doorways
-  on both the ship and a station - they are where regressions show up.
+- **Run the checks** that cover your change. See the [verification rules](AGENTS.md#3-code-conventions)
+  for when to run the full suite or Stryker. CI runs `python tools/doccheck.py` and the
+  [check harnesses](#check-harnesses).
+- **In-game verification.** Say in the pull request what you tried. For navigation, test stairs and
+  doorways on both the ship and a station. Agents need an explicit user request to run in-game checks.
 - **Follow the code style** in [AGENTS.md §3](AGENTS.md#3-code-conventions): short comments that
   link to the rule, all reflection in `GameInternals.cs`, no second raycast outside `NavProbe`.
 - **Update the docs** that own the subject, following [AGENTS.md §4](AGENTS.md#4-documentation-rules):
@@ -107,7 +108,7 @@ If B does not need A's code, start it from `main` instead. Avoid chains longer t
 
 ### Versioning and releases
 
-Follow the [shared versioning rules](https://github.com/bytenull1/npc-core-inhl/blob/isolated-inhale-090/CONTRIBUTING.md#versioning-and-releases).
+Follow the [shared versioning rules](https://github.com/bytenull1/npc-core-inhl/blob/main/CONTRIBUTING.md#versioning-and-releases).
 When YourBuddy starts using a new NPC.Core API, rebuild against the NPC.Core release that introduced
 it and verify the minimum version embedded in its `BepInDependency` attribute.
 
