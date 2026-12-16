@@ -60,7 +60,7 @@ namespace YourBuddy
         // Danger, from the difficulty and the game's tier
 
         /// <summary>
-        /// The game's events frequency (Harmless 0, Normal 1, Expert 2, a custom difficulty its slider),
+        /// The game's random events frequency (Harmless 0, Normal 1, Expert 2, a custom difficulty its slider),
         /// or the preset AnomalyDifficulty names.
         /// </summary>
         internal static float Frequency
@@ -75,7 +75,7 @@ namespace YourBuddy
                 }
                 SceneLoader loader = SceneLoader.Instance;
                 return loader != null && loader.GameData != null && loader.GameData.Settings != null
-                    ? loader.GameData.Settings.eventsFrequency
+                    ? loader.GameData.Settings.randomEventsFrequency
                     : 1f;
             }
         }

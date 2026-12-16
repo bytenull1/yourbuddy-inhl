@@ -13,7 +13,7 @@ The game has no single "danger level". Its own random events use two numbers, an
 
 | Input | Read from | Values |
 |---|---|---|
-| events frequency | `SceneLoader.Instance.GameData.Settings.eventsFrequency` | Harmless 0, Normal 1, Expert 2, Custom its slider |
+| events frequency | `SceneLoader.Instance.GameData.Settings.randomEventsFrequency` | Harmless 0, Normal 1, Expert 2, Custom its slider |
 | event tier | `GameManager.Instance.EventSystem.Tier` | 0-3; rises as the story is reported, back to 0 for a quiet stretch |
 | story progress | `GameManager.Instance.SequenceHandler.CompletedTasksCount` | tasks completed in this save; only rises |
 

@@ -34,6 +34,8 @@ namespace YourBuddy
         /// </summary>
         private const float WanderBoutMin = 40f;
         private const float WanderBoutMax = 90f;
+        private const int ShipBoutReferenceRooms = 8;
+        private const float ShipBoutMinScale = 0.25f;
 
         // Orders, given only through BuddyCommands
 
@@ -202,7 +204,42 @@ namespace YourBuddy
             boutEnteredAt = Time.time;
             bool wander = mode == BuddyMode.Wander;
             boutSince = wander ? Time.time : -1f;
-            boutLength = wander ? Random.Range(WanderBoutMin, WanderBoutMax) : Random.Range(FollowBoutMin, FollowBoutMax);
+            boutLength = wander
+                ? RollWanderBout(
+                    wanderOwner ?? NavGraph.NearestActiveNodeOwner(transform.position, DecideNodeOwnerRadius), out _)
+                : Random.Range(FollowBoutMin, FollowBoutMax);
+        }
+
+        /// <summary>
+        /// Wander bout bounds: the ship scales with its enabled rooms, stations and other owners keep full length.
+        /// </summary>
+        internal static (float Min, float Max) WanderBoutRange(string? owner, int shipRoomCount)
+        {
+            if (owner != NavGraph.ShipOwner || shipRoomCount <= 0) return (WanderBoutMin, WanderBoutMax);
+
+            float scale = Mathf.Clamp((float)shipRoomCount / ShipBoutReferenceRooms, ShipBoutMinScale, 1f);
+            return (WanderBoutMin * scale, WanderBoutMax * scale);
+        }
+
+        private static float RollWanderBout(string? owner, out int shipRooms)
+        {
+            shipRooms = owner == NavGraph.ShipOwner ? ShipRoomCount() : 0;
+            (float min, float max) = WanderBoutRange(owner, shipRooms);
+            return Random.Range(min, max);
+        }
+
+        private static int ShipRoomCount()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.PlayerShip == null || gm.PlayerShip.RoomsParent == null) return 0;
+
+            Transform rooms = gm.PlayerShip.RoomsParent;
+            int count = 0;
+            for (int i = 0; i < rooms.childCount; i++)
+            {
+                if (rooms.GetChild(i).TryGetComponent(out CustomRoom room) && room.Enabled) count++;
+            }
+            return count;
         }
 
         /// <summary>
@@ -293,8 +330,8 @@ namespace YourBuddy
         private void Decide(BuddyMode next, string why, string? nodeOwner = null)
         {
             SetMode(next);
-            TrackBout();
             if (next == BuddyMode.Wander) wanderOwner = nodeOwner;
+            TrackBout();
 
             YourBuddyPlugin.Log.LogInfo("[mind] Decided: " + next + " - " + why +
                                         (nodeOwner != null ? ", on '" + nodeOwner + "'" : ""));
@@ -446,7 +483,7 @@ namespace YourBuddy
 
         /// <summary>
         /// The owner a wander picks its goals on. An autonomous one keeps the owner it was chosen on.
-        /// An ordered one starts on the side it stands on, then every WanderBoutMin..Max draws a side.
+        /// An ordered one starts on the side it stands on, then every wander bout draws a side.
         /// </summary>
         private string? WanderOwnerNow()
         {
@@ -469,11 +506,14 @@ namespace YourBuddy
             orderedSide = previous == null
                 ? NavGraph.NearestActiveNodeOwner(transform.position, DecideNodeOwnerRadius)
                 : RandomIndoorOwner();
-            orderedSideUntil = Time.time + Random.Range(WanderBoutMin, WanderBoutMax);
+            int shipRooms;
+            orderedSideUntil = Time.time + RollWanderBout(orderedSide, out shipRooms);
             YourBuddyPlugin.Log.LogInfo(orderedSide == null
                 ? "[mind] Ordered wander: no owner found, any node will do"
                 : $"[mind] Ordered wander on '{orderedSide}' for {orderedSideUntil - Time.time:0}s" +
-                  (previous != null && previous != orderedSide ? $", crossing over from '{previous}'" : ""));
+                  (previous != null && previous != orderedSide ? $", crossing over from '{previous}'" : "") +
+                  (orderedSide == NavGraph.ShipOwner && shipRooms > 0
+                      ? $" ({shipRooms} ship {(shipRooms == 1 ? "room" : "rooms")})" : ""));
             return orderedSide;
         }
 

@@ -67,6 +67,7 @@ See [behaviour.md §3](behaviour.md#3-the-decider).
 | `DecideInterval` | 3 s | how often the decider may change its mind |
 | `FollowBoutMin` / `FollowBoutMax` | 20 / 45 s | Follow bout, counted from catching up |
 | `WanderBoutMin` / `WanderBoutMax` | 40 / 90 s | Wander bout |
+| `ShipBoutReferenceRooms` / `ShipBoutMinScale` | 8 / 0.25 | ship wander scale: reference room count / minimum scale |
 | `BoutReadyFrom` | 0.7 | the other mode is offered after this share of the bout |
 | `DecideCaughtUpDist` | 4 m | this near on your deck starts the Follow clock… |
 | `DecideCatchUpSeconds` | 60 s | …or this long trying |

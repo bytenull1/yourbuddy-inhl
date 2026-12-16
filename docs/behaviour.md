@@ -160,7 +160,11 @@ Follow and Wander take turns, each for a **bout** of random length:
 | Mode | Length | Clock starts |
 |---|---|---|
 | Follow | `FollowBoutMin`..`Max` (20–45 s) | once caught up (within 4 m, on the player's deck), or after 60 s of trying |
-| Wander | `WanderBoutMin`..`Max` (40–90 s) | at once |
+| Wander | `WanderBoutMin`..`Max` (40–90 s); on the ship, scaled by enabled rooms | at once |
+
+On the player's ship, a wander bout scales linearly with the ship's enabled rooms:
+`clamp(rooms / ShipBoutReferenceRooms, ShipBoutMinScale, 1)`, so 1–2 rooms give 10–22.5 s, 4 rooms
+20–45 s, and 8 or more the full `WanderBoutMin`..`Max` (40–90 s). Stations keep 40–90 s.
 
 The other mode is not offered until `BoutReadyFrom` (70 %) of the bout has run, then ramps to full
 at the end. With nothing else on offer the switch lands around 75–80 % of the bout. Any stand-down
@@ -172,8 +176,9 @@ The owner of the nearest active node - never `CurrentOwner`. A wander needs node
 only the graph knows where they are.
 
 An autonomous wander keeps that owner for its whole bout. An ordered wander (`buddy_order wander`)
-starts on it too, and every `WanderBoutMin`..`Max` draws a side: each owner with an active indoor
-node is equally likely. This includes the ship when it has a generated waypoint.
+starts on it too, and every wander bout draws a side: each owner with an active indoor node is
+equally likely. This includes the ship when it has a generated waypoint. A ship wander bout scales
+with the ship's enabled rooms ([Bouts](#bouts)); station bouts keep 40–90 s.
 
 **Why.** Picking any node of either side favours the side with more nodes. Docked at Shipyard, 57
 station nodes against 16 ship ones: it reached the ship and left at once.
