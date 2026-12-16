@@ -35,6 +35,8 @@ bit unnerving. Try it yourself.
 
 ## Installation
 
+You can install YourBuddy via a mod manager (such as Thunderstore Mod Manager or r2modman), which installs `BepInExPack`, `NPC_Core`, and `INHL_EntrypointPatcher` automatically, or manually:
+
 1. Extract the matching [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/) archive into the game folder:
    - **Windows x64:** `BepInEx_win_x64_5.4.23.6.zip` beside `IsolatedInhale.exe`;
    - **Linux/macOS:** `BepInEx_linux_x64_5.4.23.6.zip` or `BepInEx_macos_universal_5.4.23.6.zip`, launch the game through `run_bepinex.sh`, setting `executable_name` to the `.x86_64` file or the `.app` folder.
@@ -48,12 +50,14 @@ bit unnerving. Try it yourself.
 
 ```text
 <game folder>/
-└── BepInEx/
-    ├── patchers/
-    │   └── INHL.EntrypointPatcher.dll
-    └── plugins/
-        ├── NPC.Core.dll
-        └── YourBuddy.dll
+├── BepInEx/
+│   ├── patchers/
+│   │   └── INHL.EntrypointPatcher.dll  # GitHub archive only
+│   └── plugins/
+│       ├── NPC.Core.dll                # GitHub archive only
+│       └── YourBuddy.dll
+├── icon.png
+└── manifest.json
 ```
 
 If you install DLLs manually without the preloader patcher, set `[Preloader.Entrypoint]` in
