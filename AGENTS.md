@@ -1,9 +1,9 @@
 # AGENTS.md - rules for AI agents in this repository
 
-**YourBuddy** is a BepInEx 5 plugin for *Isolated Inhale* 0.9.0 (Mono, Unity 6000.6.10f1) that adds a
-follower NPC. The game has **no navmesh and no AI navigation**; everything is custom.
-
-Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.md). The rules below apply to people too.
+**YourBuddy** is a BepInEx 5 plugin for *Isolated Inhale* (Unity v6000.6.5, Mono).
+It adds a follower NPC and uses [NPC.Core](https://github.com/bytenull1/npc-core-inhl) for
+navigation, probes, doors, and walking.
+Build and release instructions live in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -11,89 +11,76 @@ Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.md). The rules below appl
 
 **Docs for where and why, code for what.**
 
-- To find code: `docs/architecture.md`, or the topic doc from `docs/README.md` (from a symptom:
-  `docs/troubleshooting.md`), then grep and read only the methods you need. Don't read whole files
-  or whole docs to orient yourself.
-- Before changing behaviour: read the topic doc and the `invariants.md` entries it links. Code does
-  not show why; a deliberate choice looks like a bug.
-- Code is the truth for what happens now, docs for what should. When they disagree, say so: code
-  that breaks an invariant is a bug; a description that drifted gets fixed in the same change (§4).
+- To find code, start from the [documentation index](docs/README.md) or the
+  [architecture map](docs/architecture.md). Use targeted searches to find the relevant methods.
+- To start from a symptom, see [troubleshooting](docs/troubleshooting.md).
+- Before changing behavior, read the topic doc and the [invariants](docs/invariants.md) it links.
+- Use code to establish current behavior and topic docs to establish intended behavior. Correct
+  stale documentation alongside the change. Treat violations of documented rules as bugs.
+- Keep `LAST_SESSION.md` as an uncommitted local handoff with the latest work, relevant commits,
+  pending verification, and what the next session needs to read or check.
+- **Evidence in the game folder.** Use `BepInEx/LogOutput.log` and the player and bundled graphs,
+  `nodegraph.json` and `nodegraph.bundled.json`, in `BepInEx/config/NPC.Core/`.
+- Keep game exports, decompiled code, reference DLLs, saves, logs, and test evidence local.
+  [Game sources](docs/game-sources.md) explains how to generate the exports and read the scene
+  with `tools/unityscene.py`.
+- For changes spanning NPC.Core and YourBuddy, push NPC.Core first because YourBuddy depends on it.
 
-- **[docs/README.md](docs/README.md)** - map of every doc. Load only the ones your task needs.
-- **[docs/architecture.md](docs/architecture.md)** - which two or three files matter. Start there
-  instead of reading the codebase.
-- **[docs/invariants.md](docs/invariants.md)** - rules that must not be broken, each with an anchor.
-- **`decompiled/`, `assetripper/`** - local, read-only copies of the game's code and assets (not in
-  the repo). [docs/game-sources.md](docs/game-sources.md) says which answers what, how to generate
-  them, and how to read the scene (`tools/unityscene.py`).
-- **`LAST_SESSION.md`** - local, uncommitted hand-off: what the last session changed and what is
-  still unverified.
-- **[NPC.Core](https://github.com/bytenull1/npc-core-inhl)** - navigation, probes, doors and the
-  walking agent. A separate repo with its own `AGENTS.md`. When a change spans both, push NPC.Core
-  first: YourBuddy links to it.
-- **Evidence in the game folder:** the log `BepInEx/LogOutput.log`, the player's node graph
-  `BepInEx/config/NPC.Core/nodegraph.json`, the shipped one `nodegraph.bundled.json` next to it.
-
-**One fact, one home.** Each rule is stated once, in `docs/invariants.md`. Code and other docs link
-to it. If you are about to explain something that already exists, link it instead.
+**One fact, one home.** State each invariant in [invariants.md](docs/invariants.md).
+Other docs and code link to it.
 
 ---
 
 ## 2. Debugging
 
-Work as a research engineer, not a generator of plausible fixes.
-
-1. **Evidence first.** Read code, saved data (`nodegraph.json`, the scene) and logs before proposing
-   a mechanism. Quote real values: coordinates, node ids, log lines, `file:line`.
-2. **Cross-check** a load-bearing measurement two independent ways. Re-verify claims you did not
-   derive yourself, including your own earlier ones.
-3. **Keep the layers apart:** symptom, mechanism, root cause, separate contributing defects, and what
-   you still cannot prove. When one cause explains most evidence, look for what it does *not* explain.
+1. **Evidence first.** Read the relevant code, saved data, scene, and logs before proposing a
+   mechanism. Cite coordinates, node IDs, log lines, or `file:line`.
+2. **Cross-check** a load-bearing measurement two independent ways. Verify navigation
+   measurements against the installed build and available scene evidence. Recheck earlier claims
+   that affect the diagnosis.
+3. **Trace the failure.** Distinguish the symptom, mechanism, root cause, and contributing defects.
+   Check whether the proposed cause accounts for all the evidence and note any uncertainty.
 4. **Prefer one invariant to many exceptions.** State the broken rule in one sentence. If you add a
    special case, say why the general rule can't cover it.
-5. **Narrow changes.** For each change name the seam (file, method), why it is the narrowest safe
-   place, what you deliberately left alone, and how it interacts with other changes in the batch.
-   Two correct fixes can form a loop.
-6. **Verification is separate from implementation.** Never call a fix confirmed without a test or a
-   capture. Give the exact log line that should appear next run, and the one that would prove the
-   fix wrong. If you cannot run the game, say so.
-7. **Observability.** Any state machine that can stall must log why, throttled
-   ([docs/logging.md §4](docs/logging.md#4-rules-for-adding-logs)).
-8. **No conclusion without a trace:** code path, measurement, cause-and-effect chain, and a test that
-   could disprove it. Missing any of these, call it a hypothesis.
+5. **Narrow changes.** Identify the affected file or method and explain why it is the narrowest
+   safe place. Check how fixes interact, especially when two changes can trigger each other in a loop.
+6. **Verification is separate from implementation.** Confirm a fix with a test or capture.
+   When logs are the verification signal, name the expected line and the line that would disprove
+   the fix. Report which checks were offline and which ran in the game.
+7. **Observability.** Any state machine that can stall must log why. Throttle repeated messages
+   per the [logging rules](docs/logging.md#4-rules-for-adding-logs).
+8. **Trace conclusions to evidence.** Cite the code path, measurement, cause-and-effect chain, and
+   a test that could disprove the conclusion. If the trace is incomplete, call it a hypothesis.
 
-For non-trivial investigations, answer with: **Verdict**, **Evidence**, **Root causes**, **Fixes**,
-**Validation** (expected and falsifying signal), **Docs to update**. Short questions and small edits
-don't need this.
-
-**Replies are short.** Lead with the answer, then the evidence that carries it. Offer more detail
-instead of writing it.
+For non-trivial investigations, lead with the verdict. Give the evidence, root causes, fixes,
+expected and falsifying validation signals, and docs to update. For a small edit or short question,
+give the answer and the evidence it rests on.
 
 ---
 
 ## 3. Code conventions
 
-- **Comments are pointers, not essays.** At most two or three lines. Say what the code does and, if
-  the reason isn't obvious, link the rule: `// docs/invariants.md#floor-to-floor`. Trim longer
-  comments when you touch a file.
-- **No capitals for emphasis** in comments or docs. Write "not", never "NOT".
-- **Braces.** `if (x) return;` on one line is fine for one simple statement within 120 columns, and
-  not in an `if`/`else` chain with a braced branch (IDE0011). Nested control statements get braces.
-- **Keep game-member binding in `GameInternals.cs`.** Prefer direct calls, typed HarmonyX
-  injection, and startup-bound typed accessors. A runtime-bound member that goes missing logs
-  once with the affected feature.
-- Keep in-memory models and copies typed. Keep JSON at format boundaries and preserve
-  existing save formats and public API behavior.
-- **Physics buffers** are pre-allocated and shared; use `NonAlloc` overloads.
-- **Nullable reference types** are on and warnings are errors. Each `!` carries a one-line comment
-  naming the guard the compiler can't see; never silence a warning with `?.` or `??`.
-- **Mod code never breaks the game.** A failure, for example a member gone after a game update, is
-  logged; the game keeps running
-  ([NPC.Core invariants](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#mod-code-never-throws-into-the-game)).
-- **One-off tools stay out of the repo.** A script used once to make an asset or fix data is not
-  committed; commit only tools someone will run again.
-- **Editing from a shell:** files are UTF-8 without BOM, LF in the repo; never
-  `Set-Content`, which re-encodes the file. Long Python goes into a script file, not a bash heredoc, which often fails to parse.
+- Keep comments short. Link to the owning topic when the reason needs context. Use plain
+  capitalization in comments and documentation.
+- Use braces for nested control flow and for all branches when any branch in the chain uses braces.
+  A single simple guard such as `if (x) return;` can fit on one line within 120 columns.
+- Reuse preallocated buffers and use NonAlloc overloads for repeated physics queries.
+- For null-forgiving operators, document the guard the compiler cannot see. Use `== null` for
+  Unity objects so destroyed objects are handled correctly. `?.`, `??`, and `is null` bypass
+  Unity's null check.
+  Resolve nullable warnings by establishing the actual guard or fallback.
+- Keep one-off tools local. Commit tools contributors will run again.
+- Prefer direct calls against the build-only publicized game assembly and typed HarmonyX injection.
+  Keep the publicized DLL local to the build. Check compiled references with GameCompat.
+  Keep private game-member access in `Core/GameInternals.cs`.
+- Keep in-memory models and copies typed. Keep JSON at format boundaries and preserve existing
+  save formats and public API behavior.
+- Keep nullable analysis and warnings as errors.
+- Catch and log failures at game boundaries so the game can keep running
+  ([invariant](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#mod-code-never-throws-into-the-game)).
+- Preserve UTF-8 without BOM and LF when editing tracked text, and never use `Set-Content` because
+  it can change the encoding.
+- Put long Python code in a script file to avoid shell quoting and heredoc parsing problems.
 
 **Match verification to the change.** Run `python tools/doccheck.py` for documentation changes.
 Build Debug and Release for code or build changes. For a small, isolated change, run the affected
@@ -110,8 +97,7 @@ the user requests it. Limit the run to the relevant harnesses unless broader res
   [setup instructions](CONTRIBUTING.md#setting-up). Full local builds use installed game references.
   CI runs doccheck and the offline harnesses.
 - Pick the affected [check harnesses](CONTRIBUTING.md#check-harnesses) and run
-  `dotnet test tools/<Name>/<Name>.csproj -c Release`. A change to behavior covered by a
-  harness needs a check. Doccheck also verifies reference constants.
+  `dotnet test tools/<Name>/<Name>.csproj -c Release`. Doccheck also verifies reference constants.
 - After a game update, run NPC.Core's [GameCompat check](CONTRIBUTING.md#check-harnesses).
 
 Agents may launch or operate the game only on explicit user request.
@@ -121,38 +107,24 @@ Follow the [development setup](CONTRIBUTING.md#setting-up) for an authorized run
 
 ## 4. Documentation rules
 
-Docs are read by players and contributors, not only by agents. Keep them short and current.
+Docs describe current behavior for players and contributors. Explain why a rule exists and what
+breaks if it is violated. Use short sentences and remove stale text when editing a topic.
 
-**Docs describe the code as it is now.** Not how it got there.
+Keep verification status, dated work notes, session markers such as “fixed on …” or “round 3,”
+playtest and capture references, and pending test plans in the task reply or local handoff. Keep
+committed docs and code comments focused on current behavior. Document known limitations in the
+topic that owns them.
+Keep historical context only when it helps prevent a repeat mistake. Use a short rationale in
+[invariants.md](docs/invariants.md) or a row under [dead ends](docs/known-issues.md#dead-ends).
 
-Never write into committed docs or code comments:
+When you change behavior:
 
-- **Verification status** - "awaiting validation", "unconfirmed", "not yet run in the game",
-  "confirmed in play". Report status in your reply and in `LAST_SESSION.md`. Committed code is
-  assumed to work; if it doesn't, that is an entry in `docs/known-issues.md`.
-- **Dates and session markers** - "[decided 2026-…]", "[fixed …]", "round 3", "this session",
-  "first playtest", "since 09-16".
-- **Play diaries** - "reported from play", "the author said", quotes from chat, screenshots.
-- **Capture references** - `debug_*.txt` names or log line numbers. Captures are not in the repo.
-- **Test plans** - "Validation" tables of what to try next. Put them in your reply.
-
-Write like this:
-
-- Short sentences. One idea each. Tables and lists over paragraphs.
-- Explain *why* and *what breaks*, not what the code plainly says.
-- Keep history only when it stops someone repeating a mistake, and then as one "Why" sentence in
-  `docs/invariants.md` or one row in `docs/known-issues.md#dead-ends` - never a story.
-- When you add text, look for stale text to remove in the same file.
-
-When you change behaviour:
-
-1. Update the topic doc that owns the subject.
-2. If a rule changed, edit its entry in `docs/invariants.md`; don't add a second one.
-3. An open bug you fixed: delete its entry from `docs/known-issues.md`.
-4. Keep anchors stable; code links to them. If you must rename a heading, update every link
-   (`grep -r "old-anchor"`).
-5. Update `LAST_SESSION.md` (local): what changed, what is unverified, what to look for next.
-
-**`LAST_SESSION.md`** opens with a self-contained prompt for the next session: what to read, what
-is done (commit ids), what is next, the rules that still apply. Newest section first. Shrink a
-section to one line once it is committed and tested in game, and drop it when nothing in it is open.
+1. Update the topic doc that owns the subject. Edit a changed invariant in place in
+   [invariants.md](docs/invariants.md).
+2. Keep setup and release commands in [CONTRIBUTING.md](CONTRIBUTING.md).
+3. Remove any resolved entry from [known issues](docs/known-issues.md).
+4. Keep anchors stable. If a heading moves or changes, update its incoming links.
+5. Update `LAST_SESSION.md` with what changed, relevant commits, pending verification, and what to
+   read or check next. Put the newest section first and condense older entries when their pending
+   work is resolved.
+6. Run `python tools/doccheck.py`.

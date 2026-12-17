@@ -57,7 +57,8 @@ You can install YourBuddy via a mod manager (such as Thunderstore Mod Manager or
 │       ├── NPC.Core.dll                # GitHub archive only
 │       └── YourBuddy.dll
 ├── icon.png
-└── manifest.json
+├── manifest.json
+└── README.md
 ```
 
 If you install DLLs manually without the preloader patcher, set `[Preloader.Entrypoint]` in
@@ -259,8 +260,7 @@ Everything else is grouped: each category is one command, and the first word aft
 - The buddy can still get stuck now and then.
 - It goes into space only with you, in a spare suit: the game's airlocks cycle only for the player.
 - Doors sometimes stay open behind it.
-- Room names in the HUD are unreliable (often `Front_M00` for most of the ship): the game has no room volumes.
-  Cosmetic only.
+- Room names in the HUD are unreliable (most often, this is the name of a room prefab on a ship).
 
 Found a bug? Report it on the [issue tracker](https://github.com/bytenull1/yourbuddy-inhl/issues) or the
 mod's discussion thread. Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Technical docs
@@ -319,7 +319,7 @@ The project is an SDK-style class library targeting **.NET Standard 2.1**, so no
 
 Navigation - the plugin's biggest headache.
 
-Isolated Inhale has no NavMesh, AI nodes, or any NPC navigation (that's why Breathless moves like an amoeba). I had to build the navigation code from scratch, and it turned out harder than expected.
+YourBuddy uses NPC.Core's navigation graph. The game now has a separate node graph that the Breathless uses for pathfinding.
 
 The approach went through several iterations: raycast-based steering and auto‑door detection, pre‑recorded routes, auto-generated nodes, and a failed NavMesh attempt. Finally, I settled on an improved node‑based solution with debugging, manual editing, and better route planning.
 
