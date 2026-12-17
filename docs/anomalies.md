@@ -370,7 +370,7 @@ that buddy's sounds at once.
 A pick is never one of its category's last `RecentCount` (2) picks, so three sounds in a row from one
 category all differ.
 
-The clips are mono mp3s in `YourBuddy/Resources/Sounds`, embedded in the dll and found by their prefix.
+The clips are mono oggs in `YourBuddy/Resources/Sounds`, embedded in the dll and found by their prefix.
 `ModSounds` plays them through FMOD's core API on the game's sfx bus, so the sfx volume applies. They
 fade out with distance to `MaxDistance` (20 m). Studio does not place core sounds, so while a clip
 plays the core listener is moved to the game's each frame. A clip played from a source (the buddy, the

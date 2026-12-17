@@ -10,7 +10,7 @@ using UnityEngine;
 namespace YourBuddy
 {
     /// <summary>
-    /// The mod's own sound clips, mp3s embedded under Resources/Sounds, played in 3D through FMOD's core API
+    /// The mod's own sound clips, oggs embedded under Resources/Sounds, played in 3D through FMOD's core API
     /// on the game's sfx bus. docs/anomalies.md#5-sounds
     /// </summary>
     internal static class ModSounds
@@ -45,8 +45,8 @@ namespace YourBuddy
         /// </summary>
         internal static List<string> Named(string prefix) =>
             typeof(ModSounds).Assembly.GetManifestResourceNames()
-                .Where(n => n.StartsWith(Prefix + prefix) && n.EndsWith(".mp3"))
-                .Select(n => n.Substring(Prefix.Length, n.Length - Prefix.Length - ".mp3".Length))
+                .Where(n => n.StartsWith(Prefix + prefix) && n.EndsWith(".ogg"))
+                .Select(n => n.Substring(Prefix.Length, n.Length - Prefix.Length - ".ogg".Length))
                 .ToList();
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace YourBuddy
             if (Loaded.TryGetValue(clip, out sound)) return true;
             if (Failed.Contains(clip)) return false;
 
-            byte[]? data = Read(Prefix + clip + ".mp3");
+            byte[]? data = Read(Prefix + clip + ".ogg");
             var info = new CREATESOUNDEXINFO { cbsize = Marshal.SizeOf(typeof(CREATESOUNDEXINFO)), length = (uint)(data?.Length ?? 0) };
             RESULT result = data == null ? RESULT.ERR_FILE_NOTFOUND :
                 RuntimeManager.CoreSystem.createSound(data, MODE.OPENMEMORY | MODE.CREATESAMPLE | MODE._3D | MODE._3D_LINEARSQUAREROLLOFF,

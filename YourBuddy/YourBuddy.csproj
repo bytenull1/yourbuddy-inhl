@@ -116,7 +116,7 @@
     <EmbeddedResource Include="Resources\FlickerSmile.png" />
     <EmbeddedResource Include="Resources\FlickerFlesh.png" />
     <!-- The anomalies' own sounds, by prefix: docs/anomalies.md#5-sounds -->
-    <EmbeddedResource Include="Resources\Sounds\*.mp3" />
+    <EmbeddedResource Include="Resources\Sounds\*.ogg" />
   </ItemGroup>
 
 </Project>
