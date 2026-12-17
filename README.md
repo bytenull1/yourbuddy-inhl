@@ -291,7 +291,8 @@ The project is an SDK-style class library targeting **.NET Standard 2.1**, so no
 2. **Clone the repository** (or extract the source archive).
 
 3. **Provide the reference assemblies**
-   Copy the DLLs the project compiles against out of your own game install into
+   Use your installed game by setting `GameRoot` as described in [development setup](CONTRIBUTING.md#setting-up),
+   or copy the DLLs the project compiles against into
    `YourBuddy/lib/`. The list and where each one comes from is in
    [`YourBuddy/lib/README.md`](YourBuddy/lib/README.md). They are not redistributed
    here and are not copied into the build output.
@@ -306,7 +307,8 @@ The project is an SDK-style class library targeting **.NET Standard 2.1**, so no
    - There is no framework/toolset mismatch to worry about - `netstandard2.1` builds the same way on any platform with the .NET SDK installed.
 
 5. **Output file**
-   After a successful build, `YourBuddy.dll` will appear in `YourBuddy/bin/Release/netstandard2.1/`. Copy it to `BepInEx/plugins/` in your game directory, together with `NPC.Core.dll`, and launch the game.
+   Close the game before building. See [development setup](CONTRIBUTING.md#setting-up) for
+   automatic deployment and installing NPC.Core when using a prebuilt reference.
 
 </details>
 

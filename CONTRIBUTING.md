@@ -33,8 +33,8 @@ More on logs: [docs/logging.md](docs/logging.md).
 
 1. Install the [.NET SDK](https://dotnet.microsoft.com/download) and own a copy of the game with
    [BepInEx 5](https://github.com/BepInEx/BepInEx/releases).
-2. Copy the reference DLLs from your game into `YourBuddy/lib/` - the list is in
-   [YourBuddy/lib/README.md](YourBuddy/lib/README.md). They are not redistributed. YourBuddy is built
+2. Set `GameRoot` to the installation if the checkout is outside the game's `Mods/` folder.
+   You can also supply [local reference DLLs](YourBuddy/lib/README.md) for a build. YourBuddy is built
    on [NPC.Core](https://github.com/bytenull1/npc-core-inhl): clone it beside this repository
    (`../npc-core-inhl`) and both build together, or put its `NPC.Core.dll` into `YourBuddy/lib/` too.
    Builds restore the pinned `BepInEx.AssemblyPublicizer.MSBuild` package and generate a compile-only
@@ -46,10 +46,18 @@ More on logs: [docs/logging.md](docs/logging.md).
    `dotnet build YourBuddy/YourBuddy.Standalone.slnx -c Release` with `YourBuddy/lib/NPC.Core.dll`. If both the DLL and the neighboring checkout are present, pass
    `-p:NpcCoreAssembly=<absolute-path-to-NPC.Core.dll>` to select the DLL explicitly.
    Use `-c Debug` for the Debug build.
-4. Copy `YourBuddy/bin/Release/netstandard2.1/YourBuddy.dll` to `BepInEx/plugins/`, with NPC.Core's
-   `NPC.Core.dll` beside it. Close the game before copying the files. Use the
-   `INHL.EntrypointPatcher.dll` from the NPC.Core release or its patcher project for
-   `BepInEx/patchers/` in the game and in release packages.
+4. Close the game before building. The build deploys `YourBuddy.dll` to `BepInEx/plugins/`.
+   A sibling NPC.Core project build deploys `NPC.Core.dll` there too. When using a prebuilt
+   NPC.Core reference, install its plugin from the NPC.Core release. Install the preloader
+   patcher from that release or build its patcher project to deploy it to `BepInEx/patchers/`.
+
+```powershell
+dotnet build YourBuddy/YourBuddy.slnx -c Release "-p:GameRoot=C:\Games\Isolated Inhale"
+```
+
+Set the `GameRoot` environment variable before launching Visual Studio to use it for IDE builds.
+Automatic deployment requires an Isolated Inhale installation with BepInEx. Pass
+`-p:DeployToBepInEx=true` to require deployment or `-p:DeployToBepInEx=false` for a build only.
 
 Optional, for reading the game's own code and scene: [docs/game-sources.md](docs/game-sources.md).
 The decompile and exports are the game developer's work and must never be committed.
