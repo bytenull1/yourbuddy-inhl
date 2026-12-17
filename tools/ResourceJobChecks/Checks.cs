@@ -114,7 +114,7 @@ public sealed class Checks(ITestOutputHelper output)
     }
 
     [Fact]
-    public void All()
+    public void RefillJobsAndDebugCommands()
     {
         int checks = 0;
         void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; }

@@ -8,7 +8,7 @@ using YourBuddy;
 public sealed class Checks(ITestOutputHelper output)
 {
     [Fact]
-    public void All()
+    public void DialogOrdersAndStatus()
     {
         int checks = 0;
         void Check(bool condition, string name)

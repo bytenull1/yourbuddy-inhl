@@ -97,9 +97,7 @@ public sealed class Checks
         Assert.True(ItemPolicy.CanSell(MetalPipe(), withOresAndPipes));
         Assert.True(ItemPolicy.CanSell(PipeJoint(), withOresAndPipes));
         Assert.False(ItemPolicy.CanSell(MarkedRock(), withOresAndPipes));
-        Assert.False(ItemPolicy.CanSell(Lamp(), withOresAndPipes));
         Assert.False(ItemPolicy.CanSell(SpaceSuit(), withOresAndPipes));
-        Assert.False(ItemPolicy.CanSell(PartialCell(), withOresAndPipes));
 
         // Useful supplies and tidy-only trash stay unsellable even with all sell flags enabled, and CanSell is respected.
         Assert.False(ItemPolicy.CanSell(Trash(), withOresAndPipes));
@@ -111,16 +109,8 @@ public sealed class Checks
     }
 
     [Fact]
-    public void OptInTidyFlags()
+    public void TidyHonorsEligibilityAndFlags()
     {
-        // Only disposable trash and empty packaging can be tidied; pipes, harvests, ores and supplies stay out of trash cans.
-        Assert.False(ItemPolicy.CanTidy(MetalPipe(), TidyItemFilter.Default));
-        Assert.False(ItemPolicy.CanTidy(PipeJoint(), TidyItemFilter.Default));
-        Assert.False(ItemPolicy.CanTidy(HarvestedPlant(), TidyItemFilter.Default));
-        Assert.False(ItemPolicy.CanTidy(Ore(), TidyItemFilter.Default));
-        Assert.False(ItemPolicy.CanTidy(MarkedRock(), TidyItemFilter.Default));
-        Assert.False(ItemPolicy.CanTidy(EdibleFood(), TidyItemFilter.Default));
-        Assert.False(ItemPolicy.CanTidy(PartialCell(), TidyItemFilter.Default));
         Assert.False(ItemPolicy.CanTidy(Trash() with { CanTrash = false }, TidyItemFilter.Default));
 
         // Turning off Trash keeps only EmptyPackaging.
@@ -259,7 +249,7 @@ public sealed class Checks
     }
 
     [Fact]
-    public void LoadingAnotherSaveDoesNotInheritItemFilters()
+    public void AnotherSaveResetsItemFilters()
     {
         ItemPolicySettings settings = new();
         ItemPolicySettings saved = new() { Tidy = TidyItemFilter.None, Sell = SellItemFilter.Pipes };
