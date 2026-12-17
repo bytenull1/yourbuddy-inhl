@@ -37,6 +37,10 @@ More on logs: [docs/logging.md](docs/logging.md).
    [YourBuddy/lib/README.md](YourBuddy/lib/README.md). They are not redistributed. YourBuddy is built
    on [NPC.Core](https://github.com/bytenull1/npc-core-inhl): clone it beside this repository
    (`../npc-core-inhl`) and both build together, or put its `NPC.Core.dll` into `YourBuddy/lib/` too.
+   Builds restore the pinned `BepInEx.AssemblyPublicizer.MSBuild` package and generate a compile-only
+   publicized `Assembly-CSharp.dll` under `YourBuddy/obj`. The generated DLL and package are build-only:
+   do not install or package them. The game, plugin output and harnesses use the unchanged stock
+   `Assembly-CSharp.dll` from the game installation or `GameManagedDir`.
 3. Choose the solution for your dependency setup. Use `dotnet build YourBuddy/YourBuddy.slnx -c Release`
    with the neighboring NPC.Core checkout, or
    `dotnet build YourBuddy/YourBuddy.Standalone.slnx -c Release` with `YourBuddy/lib/NPC.Core.dll`. If both the DLL and the neighboring checkout are present, pass
@@ -73,7 +77,7 @@ The decompile and exports are the game developer's work and must never be commit
 - **In-game verification.** Say in the pull request what you tried. For navigation, test stairs and
   doorways on both the ship and a station. Agents need an explicit user request to run in-game checks.
 - **Follow the code style** in [AGENTS.md §3](AGENTS.md#3-code-conventions): short comments that
-  link to the rule, all reflection in `GameInternals.cs`, no second raycast outside `NavProbe`.
+  link to the rule, game-member binding in `GameInternals.cs`, no second raycast outside `NavProbe`.
 - **Update the docs** that own the subject, following [AGENTS.md §4](AGENTS.md#4-documentation-rules):
   describe the code as it is, short sentences, no dates or status notes.
 
@@ -139,7 +143,9 @@ game assemblies. Run one with `dotnet test tools/<Name>/<Name>.csproj -c Release
 
 They do not exercise Unity physics, navigation or game events; those still need a check in the game.
 After a game update, NPC.Core's [GameCompat](https://github.com/bytenull1/npc-core-inhl/blob/main/tools/GameCompat/README.md)
-checks YourBuddy's references, `GameInternals` lookups and patch targets against the new game.
+checks YourBuddy's compiled game references against the new game.
+Direct references are checked at build time; an old plugin DLL meeting a renamed or retyped member
+throws `MissingFieldException` at first use instead of warning at load, so rebuild after a game update.
 
 For mutation testing, run `dotnet tool restore` once, then `dotnet stryker` in a harness folder. Stryker
 changes the production files in `Subject/` one small edit at a time and reports each edit no check

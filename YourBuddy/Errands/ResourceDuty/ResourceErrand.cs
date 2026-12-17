@@ -117,7 +117,6 @@ namespace YourBuddy
 
         private bool PrepareLoader()
         {
-            if (!GameInternals.ResourceAccess.Ready) return Waiting("loader support unavailable");
             loader = ship != null ? ship.RefillController : null;
             if (loader == null || !loader.Initialized) return Waiting("ship loader is not initialized");
             slot = GameInternals.ResourceAccess.Slot(loader);
@@ -242,7 +241,7 @@ namespace YourBuddy
             DueAt = Time.time + CheckSeconds;
             Skips.Prune();
             ship = GameManager.Instance.PlayerShip;
-            if (ship == null || !GameInternals.ResourceAccess.Ready) return Waiting("ship or loader support unavailable");
+            if (ship == null) return Waiting("ship unavailable");
             if (!Body.IsAboardPlayerShip() && string.IsNullOrEmpty(ship.Autopilot.DockedStation))
                 return Waiting("Buddy must be aboard or at the docked station");
             if (!PrepareLoader() || loader == null || slot == null) return false;
@@ -452,7 +451,7 @@ namespace YourBuddy
         {
             if (planLater) return false;
             Player? player = NpcPlayer.Pilot;
-            if (player == null || !GameInternals.ShopAccess.Ready || !ResourceDuty.Settings.Buying) return false;
+            if (player == null || !ResourceDuty.Settings.Buying) return false;
             foreach (Shop shop in ResourceScan.Shops())
             {
                 if (shop == null || !Items.Loadable(shop) || Skips.Has(shop.transform)) continue;

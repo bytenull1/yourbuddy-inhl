@@ -65,7 +65,7 @@ the buddy through a few `internal` members, never its fields.
 | `SkipList.cs` | what a task leaves out for a while, per object: `Skip`, `Has`, `Prune` | - | [items](items.md) |
 | `SceneSweeps.cs` | scene sweeps with inactive objects: once per frame, or cached behind `SceneScan.MayRescan` | `SceneScan` | §4 |
 | `BuddySkin.cs` | swapping the body's texture and putting the original back (the suit, the blood, `buddy_dev skin`) | - | [reference](reference.md#2-debug-commands) |
-| `GameInternals.cs` | **every** reflection accessor YourBuddy needs into game types (NPC.Core has its own) | - | [game-model](game-model.md) |
+| `GameInternals.cs` | every private game member YourBuddy reads directly through the build-only publicized game assembly (NPC.Core has its own) | - | [game-model](game-model.md) |
 | `BuddyConversation.cs` | the buddy's side of NPC.Core's talk window: when it can talk, its title, commands and answers | `BuddyDialogCommands`, `BuddyManager` | [dialog](dialog.md) |
 | `BuddyBehaviour.Conversation.cs` | player-facing status for greetings and the Status command | `BuddyConversation`, `BuddyDialogCommands` | [dialog](dialog.md) |
 | `BuddyDialogCommands.cs` | keyword-matching typed text to an order, for one buddy or everyone | `BuddyCommands`, `BuddyRooms` | [dialog](dialog.md) |
@@ -239,7 +239,7 @@ gravity ([eva.md §7](eva.md#7-floating)).
 | a `BuddyMode`, or anything writing `mode` | every site in [behaviour.md §4](behaviour.md#4-every-place-that-reads-mode-outside-the-dispatch-switch), above all `INpcBrain.Activity`, and [fear-owns-the-buddy](invariants.md#fear-owns-the-buddy) |
 | something the agent should do differently | NPC.Core, for every NPC; a brain hook or setting if only the buddy wants it ([NPC.Core's agent.md](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/agent.md)) |
 | whether the buddy can **see** something | only `NavProbe.CanSee` ([sight-stops-at-a-shut-door](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#sight-stops-at-a-shut-door)) |
-| anything reflected from the game | an accessor in `GameInternals.cs`, never `GetField` elsewhere |
+| a private game member | an accessor in `GameInternals.cs` that reads it directly; never `GetField` |
 | a tuning constant | [reference.md](reference.md), and [same-level-tolerance-ceiling](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#same-level-tolerance-ceiling) |
 | which partials use a field | declare it in the one partial that uses it, or in `BuddyBehaviour.cs` once two do |
 | what the sidecar stores | `BuddySaveFile` / `BuddyState`, `CaptureState` and `RestorePosition` together |

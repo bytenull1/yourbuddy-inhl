@@ -98,9 +98,9 @@ namespace YourBuddy
         {
             Grabbable? prefab = ResourceLoader.GetItemPrefab(MeatBase);
             BbModel.Model? model = BbModel.Load(MeatResource);
-            if (!GameInternals.PropAccess.Ready || prefab == null || model == null)
+            if (prefab == null || model == null)
             {
-                WarnOnce("no meat: " + (prefab == null ? $"no '{MeatBase}' item to copy" : model == null ? "no model" : "game internals changed"));
+                WarnOnce("no meat: " + (prefab == null ? $"no '{MeatBase}' item to copy" : "no model"));
                 return null;
             }
             Grabbable meat = Object.Instantiate(prefab, Holder());
@@ -131,9 +131,9 @@ namespace YourBuddy
         internal static Grabbable? SpawnPipe(Transform parent, Vector3 at, Quaternion rotation)
         {
             Grabbable? prefab = ResourceLoader.GetItemPrefab(PipeBase);
-            if (!GameInternals.PropAccess.Ready || prefab == null)
+            if (prefab == null)
             {
-                YourBuddyPlugin.Log.LogWarning("[anomaly] No bloody pipe - " + (prefab == null ? $"no '{PipeBase}' item to copy" : "game internals changed"));
+                YourBuddyPlugin.Log.LogWarning("[anomaly] No bloody pipe - no '" + PipeBase + "' item to copy");
                 return null;
             }
             Grabbable pipe = Object.Instantiate(prefab, Holder());
@@ -175,9 +175,9 @@ namespace YourBuddy
         internal static Cleanable? SpawnBlood(Transform parent, Vector3 floor, float yaw, float scale)
         {
             Cleanable? template = BloodTemplate();
-            if (!GameInternals.PropAccess.Ready || template == null)
+            if (template == null)
             {
-                WarnOnce("no blood: " + (template == null ? "no blood decal in the scene to copy" : "game internals changed"));
+                WarnOnce("no blood: no blood decal in the scene to copy");
                 return null;
             }
             Cleanable blood = Object.Instantiate(template, Holder());

@@ -198,7 +198,6 @@ namespace YourBuddy
                 "themselves ('buddy_anomaly' still works).");
 
             Logger.LogInfo("[mod] Initializing...");
-            GameInternals.ResolveAll();
 
             // The game's moments and shared services come from NPC.Core, patched once for every NPC mod.
             NpcEvents.Tick += BuddyManager.Tick;
@@ -221,6 +220,16 @@ namespace YourBuddy
         /// own); otherwise the next free ones are used. Null with no game running.
         /// </summary>
         public static BuddyBehaviour? SpawnBuddy(Vector3 position, Quaternion rotation, int wantedNumber = 0)
+        {
+            try { return SpawnBuddyCore(position, rotation, wantedNumber); }
+            catch (Exception ex)
+            {
+                Log.LogError("[mod] Buddy spawn failed: " + ex);
+                return null;
+            }
+        }
+
+        private static BuddyBehaviour? SpawnBuddyCore(Vector3 position, Quaternion rotation, int wantedNumber)
         {
             if (GameManager.Instance == null) return null;
 

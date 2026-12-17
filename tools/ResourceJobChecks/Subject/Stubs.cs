@@ -272,14 +272,12 @@ namespace YourBuddy
     {
         internal static class ResourceAccess
         {
-            internal static bool Ready = true;
             internal static ItemDetector? Slot(RefillController c) => c.Slot;
             internal static ResourceContainer? Current(RefillController c) => c.Current;
             internal static bool IsLoading(RefillController c) => c.Loading;
         }
         internal static class ShopAccess
         {
-            internal static bool Ready = true;
             internal static Grabbable[]? Stock(Shop s) => s.Items;
             internal static Transform? Outlet(Shop s) => s.Outlet;
             internal static void Buy(Shop s, int n, Player p)
