@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.World;
@@ -11,6 +12,107 @@ using YourBuddy;
 // One fact: the checks share static state and run in order.
 public sealed class Checks(ITestOutputHelper output)
 {
+    [Fact]
+    public void CapsRestockPurchases()
+    {
+        const int price = 750;
+        const int limit = ResourceRule.BuyQuantity;
+        const int funds = (limit + 1) * price;
+        var duty = (ResourceDuty.Settings, ResourceDuty.Owner, ResourceDuty.Status);
+        var world = (GameManager.Instance.PlayerShip, NpcPlayer.Pilot, NpcVessels.Owners, SkipList.Skipped);
+        var scene = (SceneScan.Snapshot<ResourceContainer>.Items, SceneScan.Snapshot<Shop>.Items,
+            SceneScan.Snapshot<ItemDetector>.Items);
+        var storage = (ResourceStorage.Spots, ResourceStorage.Floor, ResourceStorage.IsClear, ResourceStorage.ClearAt,
+            ResourceStorage.Scans, ResourceStorage.Probes, ResourceStorage.LastHalf, ResourceStorage.LastIgnored);
+        int frame = Time.frameCount;
+
+        try
+        {
+            ResourceDuty.Settings = new ResourceDutySettings { Buying = true, Budget = funds };
+            ResourceDuty.Settings.Oxygen.Enabled = true;
+            ResourceDuty.Owner = null;
+            Player pilot = new() { CashSystem = { Cash = funds } };
+            NpcPlayer.Pilot = pilot;
+            NpcVessels.Owners = [];
+            SkipList.Skipped = [];
+            ItemDetector slot = new() { transform = new() };
+            slot.Components[typeof(BoxCollider)] = new BoxCollider { bounds = new Bounds { extents = Vector3.one } };
+            RefillController loader = new() { transform = new(), Slot = slot };
+            GameManager.Instance.PlayerShip = new SpaceShip { RefillController = loader };
+            SceneScan.Snapshot<ItemDetector>.Items = [slot];
+            SceneScan.Snapshot<ResourceContainer>.Items = [];
+            BoxCollider floor = new() { transform = new() };
+            ResourceStorage.Spots = [new(3, 0, 0)];
+            ResourceStorage.Floor = _ => floor;
+            ResourceStorage.IsClear = true;
+            ResourceStorage.ClearAt = null;
+            ResourceStorage.Probes = int.MaxValue;
+
+            Grabbable product = new() { BuyPrice = price };
+            product.Components[typeof(ResourceContainer)] = new ResourceContainer { Type = ResourceType.Oxygen };
+            ResourceContainer offered = ShopCell();
+            Shop shop = new() { transform = new() { forward = new(0, 0, -1) }, Outlet = new(), Items = [product], Sells = offered };
+            SceneScan.Snapshot<Shop>.Items = [shop];
+            IErrandBody body = new();
+            ResourceErrand job = new(body);
+
+            Assert.True(job.TryStart(out string report), report);
+            List<ResourceContainer> purchases = [];
+            for (int n = 1; n <= limit; n++)
+            {
+                Step("resource shop");
+                purchases.Add(offered);
+                Assert.Equal(purchases, SceneScan.Snapshot<ResourceContainer>.Items);
+                Assert.Equal(funds - n * price, pilot.CashSystem.Cash);
+
+                Step("resource shop"); // Verify the newly spawned cell.
+                Step("resource cell");
+                // The cell is depleted before it enters stock, so another purchase could fill the shortfall.
+                offered.Value = 0;
+                offered = ShopCell();
+                shop.Sells = offered;
+                Step("ship storage");
+            }
+
+            // Advance checkout if the job incorrectly continued despite reaching its purchase limit.
+            if (body.Leg != null)
+            {
+                Time.frameCount++;
+                body.Leg.Approach(out _);
+            }
+
+            Assert.Equal(purchases, SceneScan.Snapshot<ResourceContainer>.Items);
+            Assert.Equal(price, pilot.CashSystem.Cash);
+            Assert.Equal(price, ResourceDuty.Settings.Budget);
+            Assert.Null(body.Leg);
+
+            void Step(string expectedLeg)
+            {
+                Time.frameCount++;
+                Assert.Equal(expectedLeg, body.Leg?.Name);
+                body.Leg!.Approach(out _); // The expected leg was asserted above.
+            }
+
+            static ResourceContainer ShopCell()
+            {
+                Grabbable item = new() { transform = new() };
+                ResourceContainer cell = new() { transform = item.transform, Type = ResourceType.Oxygen };
+                cell.Components[typeof(Grabbable)] = item;
+                return cell;
+            }
+        }
+        finally
+        {
+            (ResourceDuty.Settings, ResourceDuty.Owner, ResourceDuty.Status) = duty;
+            (GameManager.Instance.PlayerShip, NpcPlayer.Pilot, NpcVessels.Owners, SkipList.Skipped) = world;
+            (SceneScan.Snapshot<ResourceContainer>.Items, SceneScan.Snapshot<Shop>.Items,
+                SceneScan.Snapshot<ItemDetector>.Items) = scene;
+            (ResourceStorage.Spots, ResourceStorage.Floor, ResourceStorage.IsClear, ResourceStorage.ClearAt,
+                ResourceStorage.Scans, ResourceStorage.Probes, ResourceStorage.LastHalf, ResourceStorage.LastIgnored) = storage;
+            Time.frameCount = frame;
+        }
+    }
+
     [Fact]
     public void All()
     {
