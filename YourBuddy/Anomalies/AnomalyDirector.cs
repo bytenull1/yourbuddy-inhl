@@ -47,14 +47,11 @@ namespace YourBuddy
         private static Player? _stressPlayer;
         private static byte _stressSource;
 
-        static AnomalyDirector()
+        internal static void ResetScene()
         {
-            NpcEvents.WorldReset += () =>
-            {
-                _nextCheckAt = -1f;
-                _cooldownUntil = 0f;
-                _stressPlayer = null;
-            };
+            _nextCheckAt = -1f;
+            _cooldownUntil = 0f;
+            _stressPlayer = null;
         }
 
         // Danger, from the difficulty and the game's tier

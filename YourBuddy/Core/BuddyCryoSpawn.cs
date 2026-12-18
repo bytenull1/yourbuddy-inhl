@@ -47,17 +47,23 @@ namespace YourBuddy
         internal static string? SleepingCapsuleOf(BuddyBehaviour buddy) =>
             _sleeper != null && _sleeper == buddy ? _sleeperCapsule.Capsule.name : null;
 
-        /// <summary>
-        /// GameManager.Start is about to run; worldTime 0 is the game's own new-game test.
-        /// </summary>
-        internal static void OnGameStarting(bool newGame)
+        internal static void ResetScene()
         {
+            _armed = false;
+            _pendingReopen = null;
             _openedCapsule = null;
             _openedIn = null;
             _armedAt = -1f;
             _waitLogged = false;
             _displaysSwept = false;
             ClearSleep();
+        }
+
+        /// <summary>
+        /// GameManager.Start is about to run; worldTime 0 is the game's own new-game test.
+        /// </summary>
+        internal static void OnGameStarting(bool newGame)
+        {
             _armed = newGame && YourBuddyPlugin.ConfigNativeSpawn.Value;
             if (_armed) YourBuddyPlugin.Log.LogInfo("[mgr] New game - the buddy will sleep in a cryo capsule beside yours");
         }

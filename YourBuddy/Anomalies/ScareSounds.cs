@@ -78,17 +78,14 @@ namespace YourBuddy
         /// </summary>
         private const float RegatherSeconds = 60f;
 
-        static ScareSounds()
+        internal static void ResetScene()
         {
-            NpcEvents.WorldReset += () =>
-            {
-                Found.Clear();
-                _gathered = false;
-                foreach (Live live in Playing) Stop(live.Sound);
+            Found.Clear();
+            _gathered = false;
+            foreach (Live live in Playing) Stop(live.Sound);
 
-                Playing.Clear();
-                Blips.Clear();
-            };
+            Playing.Clear();
+            Blips.Clear();
         }
 
         /// <summary>

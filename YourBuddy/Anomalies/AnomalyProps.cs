@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using NPC.Core;
 using Space.Data;
 using UnityEngine;
 
@@ -66,16 +65,23 @@ namespace YourBuddy
         private const float MessNearDist = 4f;
         private const float MessGoneDist = 15f;
 
-        static AnomalyProps()
+        internal static void ResetScene()
         {
-            NpcEvents.WorldReset += () =>
+            Spawned.Clear();
+            Messes.Clear();
+            Fleeting.Clear();
+            _holder = null;
+            _bloodTemplate = null;
+        }
+
+        internal static void Shutdown()
+        {
+            foreach (GameObject prop in Spawned)
             {
-                Spawned.Clear();
-                Messes.Clear();
-                Fleeting.Clear();
-                _holder = null;
-                _bloodTemplate = null;
-            };
+                if (prop != null) Object.Destroy(prop);
+            }
+            if (_holder != null) Object.Destroy(_holder);
+            ResetScene();
         }
 
         /// <summary>

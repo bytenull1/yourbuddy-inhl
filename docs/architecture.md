@@ -30,7 +30,7 @@ the buddy through a few `internal` members, never its fields.
 
 | File | Owns | Talks to | Doc |
 |---|---|---|---|
-| `YourBuddyPlugin.cs` | BepInEx entry (depends on NPC.Core), config, `Log`, NPC.Core wiring (events, sidecar, room keeper), `SpawnBuddy` (one more buddy: clones the player prefab, strips components, shrinks the controller to 0.22 m, attaches the brain and NPC.Core's `NpcAgent`, registers the agent and its conversation) | `BuddyManager`, `GameInternals` | [game-model](game-model.md) |
+| `YourBuddyPlugin.cs` | BepInEx entry (depends on NPC.Core), config, `Log`, NPC.Core event and sidecar registration, `SpawnBuddy` (one more buddy: clones the player prefab, strips components, shrinks the controller to 0.22 m, attaches the brain and NPC.Core's `NpcAgent`, registers the agent and its conversation) | `BuddyManager`, `GameInternals` | [game-model](game-model.md) |
 | `BuddyAgentSettings.cs` | the agent's `NpcAgentSettings`, read live from the config | - | [NPC.Core agent](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/agent.md#1-attaching-an-agent) |
 | `BuddyConsole.cs` | the console: `buddy` (help) and one command per category with subcommands, registered through `NpcConsole`; `@2` / `@name` / `@all` targeting | `BuddyCommands`, `BuddyManager` | [reference](reference.md#2-debug-commands) |
 | `BuddyManager.cs` | the buddies: their list (`All`; their agents are in `NpcRegistry`), `Focus`, numbers and names; `Tick` (on `NpcEvents.Tick`), the `.buddy` sidecar's contents and the restore after a load | `BuddyBehaviour`, `NpcRegistry`, `NpcSaves`, `NpcVessels` | §5 |
@@ -78,6 +78,11 @@ the buddy through a few `internal` members, never its fields.
 
 YourBuddy patches nothing: every game hook it needs is NPC.Core's
 ([one-patch-per-game-hook](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#one-patch-per-game-hook)).
+`Awake` binds configuration before attaching handlers. `OnDestroy` removes them, cancels the
+active resource duty, despawns buddies and releases anomaly props and audio. NPC.Core keeps console
+and sidecar registrations for the process. While YourBuddy is stopped, its commands report that
+status and its sidecar callback preserves the existing contents. Loading a new plugin assembly
+requires restarting the game to replace these registrations.
 
 ---
 
@@ -210,6 +215,9 @@ both saved, and both the agent's `NpcIdentity`. Commands without a target go to 
 the buddy last talked to or named, else the nearest living one. `Despawn` leaves the registry at once,
 so a respawn in the same frame gets the numbers back. Ragdoll bodies stay kinematic until the agent's
 `Die`, which attaches NPC.Core's `NpcCorpse`.
+
+`WorldReset` clears any queued buddy and capsule restores before NPC.Core emits `SaveLoaded` for
+the incoming scene. A scene without a named save starts with no queued restore from the old scene.
 
 Buddies pass through each other ([npcs-never-block-each-other](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#npcs-never-block-each-other)),
 share what they know about doors ([door-knowledge-is-shared](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#door-knowledge-is-shared)) and

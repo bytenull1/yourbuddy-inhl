@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -21,8 +22,10 @@ namespace YourBuddy
     [BepInDependency(NpcCorePlugin.Guid, NpcCorePlugin.Version)]
     public sealed class YourBuddyPlugin : BaseUnityPlugin
     {
-        private static YourBuddyPlugin Instance { get; set; }
+        private static YourBuddyPlugin? Instance { get; set; }
+        private static bool _sidecarRegistered;
         private static ManualLogSource? _fallbackLog;
+        internal static bool IsRunning => Instance != null;
         /// <summary>
         /// The acting buddy's logger while its code runs, else the plugin's. Anything logging before
         /// Awake shares one stand-in source. docs/logging.md#4-rules-for-adding-logs
@@ -88,8 +91,8 @@ namespace YourBuddy
 
         private void Awake()
         {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
+            if (Instance != null) return;
+
             RemoveLegacyItemConfig();
 
             ConfigSaveSupport = Config.Bind("General", "SaveSupport", true,
@@ -199,20 +202,68 @@ namespace YourBuddy
 
             Logger.LogInfo("[mod] Initializing...");
 
+            if (!_sidecarRegistered)
+            {
+                _sidecarRegistered = NpcSaves.RegisterSidecar(BuddyBehaviour.ModName,
+                    BuddyManager.SidecarExtension, SidecarContents);
+            }
+            BuddyConsole.Register();
+
             // The game's moments and shared services come from NPC.Core, patched once for every NPC mod.
+            Instance = this;
             NpcEvents.Tick += BuddyManager.Tick;
             ResourceDuty.RegisterLifecycle();
-            NpcEvents.WorldReset += () => ItemSettings.Load(null);
+            NpcEvents.WorldReset += BuddyManager.ResetScene;
+            NpcEvents.WorldReset += AnomalyProps.ResetScene;
+            NpcEvents.WorldReset += ScareSounds.ResetScene;
+            NpcEvents.WorldReset += AnomalyDirector.ResetScene;
             NpcEvents.GameStarting += BuddyCryoSpawn.OnGameStarting;
             NpcEvents.GameStarting += AnomalyMemory.OnGameStarting;
             NpcEvents.SaveLoaded += BuddyManager.ArmPendingSpawn;
-            NpcSaves.RegisterSidecar(BuddyBehaviour.ModName, BuddyManager.SidecarExtension, BuddyManager.SidecarContents);
+        }
 
-            BuddyConsole.Register();
+        private void OnDestroy()
+        {
+            if (!ReferenceEquals(Instance, this)) return;
 
-            GameObject managerGo = new("YourBuddyManager");
-            DontDestroyOnLoad(managerGo);
-            managerGo.AddComponent<BuddyManager>();
+            NpcEvents.Tick -= BuddyManager.Tick;
+            ResourceDuty.UnregisterLifecycle();
+            NpcEvents.WorldReset -= BuddyManager.ResetScene;
+            NpcEvents.WorldReset -= AnomalyProps.ResetScene;
+            NpcEvents.WorldReset -= ScareSounds.ResetScene;
+            NpcEvents.WorldReset -= AnomalyDirector.ResetScene;
+            NpcEvents.GameStarting -= BuddyCryoSpawn.OnGameStarting;
+            NpcEvents.GameStarting -= AnomalyMemory.OnGameStarting;
+            NpcEvents.SaveLoaded -= BuddyManager.ArmPendingSpawn;
+            Instance = null;
+
+            Cleanup(ResourceDuty.Cancel);
+            foreach (BuddyBehaviour buddy in BuddyManager.Snapshot())
+            {
+                if (buddy != null) Cleanup(() => BuddyManager.Despawn(buddy));
+            }
+            Cleanup(BuddyManager.ResetScene);
+            Cleanup(AnomalyDirector.ResetScene);
+            Cleanup(AnomalyProps.Shutdown);
+            Cleanup(ScareSounds.ResetScene);
+            Cleanup(ModSounds.Shutdown);
+        }
+
+        private void Cleanup(Action action)
+        {
+            try { action(); }
+            catch (Exception ex) { Logger.LogError($"[mod] Cleanup failed in {action.Method.Name}: {ex}"); }
+        }
+
+        private static string? SidecarContents(string saveName)
+        {
+            if (IsRunning) return BuddyManager.SidecarContents(saveName);
+
+            // NPC.Core keeps the writer for the process lifetime. Null means delete the file.
+            string path = NpcSaves.PathOf(saveName, BuddyManager.SidecarExtension);
+            try { return File.ReadAllText(path); }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
         }
 
         /// <summary>
@@ -221,6 +272,8 @@ namespace YourBuddy
         /// </summary>
         public static BuddyBehaviour? SpawnBuddy(Vector3 position, Quaternion rotation, int wantedNumber = 0)
         {
+            if (!IsRunning) return null;
+
             try { return SpawnBuddyCore(position, rotation, wantedNumber); }
             catch (Exception ex)
             {

@@ -35,6 +35,7 @@ namespace YourBuddy
         private sealed record Category(string Name, string About, Dictionary<string, Sub> Subs, string? Usage = null);
 
         private static readonly List<Category> Categories = [];
+        private static bool _registered;
 
         /// <summary>
         /// Commands of their own, used too often to sit under a category.
@@ -53,6 +54,8 @@ namespace YourBuddy
 
         internal static void Register()
         {
+            if (_registered) return;
+
             Add(new Category("buddy_order", "tell a buddy what to do; the dialog gives the same orders", new()
             {
                 ["auto"] = new("[on|off]", "let the buddies decide for themselves, or only do as told",
@@ -104,17 +107,24 @@ namespace YourBuddy
                 }),
             }));
 
-            NpcConsole.Register(Owner, "buddy", _ => Print(Help()));
+            NpcConsole.Register(Owner, "buddy", WhileRunning(_ => Print(Help())));
             foreach (KeyValuePair<string, Sub> single in Singles)
-                NpcConsole.Register(Owner, single.Key, single.Value.Run, single.Value.Args, null);
+                NpcConsole.Register(Owner, single.Key, WhileRunning(single.Value.Run), single.Value.Args, null);
 
             foreach (Category category in Categories)
             {
                 Action<string[]> run = category.Name == "buddy_anomaly" ? Anomaly : args => Dispatch(category, args);
-                NpcConsole.Register(Owner, category.Name, run, category.Usage ?? "<subcommand>",
+                NpcConsole.Register(Owner, category.Name, WhileRunning(run), category.Usage ?? "<subcommand>",
                     category.Name == "buddy_anomaly" ? AnomalyArguments() : category.Subs.Keys);
             }
+            _registered = true;
         }
+
+        private static Action<string[]> WhileRunning(Action<string[]> run) => args =>
+        {
+            if (YourBuddyPlugin.IsRunning) run(args);
+            else Print("YourBuddy is not running.");
+        };
 
         private static IEnumerable<string> AnomalyArguments()
         {

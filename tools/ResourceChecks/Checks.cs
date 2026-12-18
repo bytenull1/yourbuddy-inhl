@@ -91,6 +91,15 @@ public sealed class Checks(ITestOutputHelper output)
         ResourceDuty.Owner = ticking;
         NpcEvents.Frame();
         Check(ticking.Ticks == 1, "each frame ticks the running job");
+        ResourceDuty.UnregisterLifecycle();
+        NpcEvents.Frame();
+        NpcEvents.ResetWorld();
+        NpcEvents.Start(true);
+        Check(ticking.Ticks == 1 && !ticking.Cancelled && ResourceDuty.Owner == ticking,
+            "detached NPC.Core hooks leave the running job alone");
+        ResourceDuty.RegisterLifecycle();
+        NpcEvents.Frame();
+        Check(ticking.Ticks == 2, "reattached NPC.Core hooks tick the job once");
         ResourceDuty.Status = "busy";
         ResourceDuty.Load(new ResourceDutySettings());
         Check(ticking.Cancelled && ResourceDuty.Owner == null && ResourceDuty.Status.StartsWith("Waiting", StringComparison.Ordinal),

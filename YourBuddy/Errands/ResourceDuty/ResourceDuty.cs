@@ -43,6 +43,13 @@ namespace YourBuddy
             NpcEvents.GameStarting += OnGameStarting;
         }
 
+        internal static void UnregisterLifecycle()
+        {
+            NpcEvents.Tick -= Tick;
+            NpcEvents.WorldReset -= Cancel;
+            NpcEvents.GameStarting -= OnGameStarting;
+        }
+
         internal static void OnGameStarting(bool newGame)
         {
             if (newGame) Load(null);

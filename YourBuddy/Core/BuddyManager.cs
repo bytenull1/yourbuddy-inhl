@@ -25,6 +25,14 @@ namespace YourBuddy
         // Pending spawn after loading a save
         private static BuddySaveFile? _pendingSpawn = null;
 
+        internal static void ResetScene()
+        {
+            _pendingSpawn = null;
+            BuddyCryoSpawn.ResetScene();
+            AnomalyMemory.Load(null);
+            YourBuddyPlugin.ItemSettings.Load(null);
+        }
+
         // Registry, focus and names. docs/architecture.md#6-buddy-lifecycle
 
         /// <summary>
@@ -76,8 +84,8 @@ namespace YourBuddy
             Unregister(buddy);
             if (buddy != null)
             {
-                buddy.ReleaseWornSuit();
-                Destroy(buddy.gameObject);
+                try { buddy.ReleaseWornSuit(); }
+                finally { Destroy(buddy.gameObject); }
             }
         }
 

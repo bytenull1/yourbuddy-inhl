@@ -33,6 +33,7 @@ namespace YourBuddy
         private static readonly Dictionary<string, Sound> Loaded = [];
         private static readonly HashSet<string> Failed = [];
         private static ChannelGroup _sfx;
+        private static FMOD.Studio.Bus? _lockedBus;
         private static bool _sfxFound;
         private static float _listenUntil;
         /// <summary>
@@ -140,6 +141,24 @@ namespace YourBuddy
             }
         }
 
+        internal static void Shutdown()
+        {
+            foreach (var clip in Active)
+            {
+                clip.channel.stop();
+                if (clip.filter is { } filter) filter.release();
+            }
+            Active.Clear();
+            foreach (Sound sound in Loaded.Values) sound.release();
+            Loaded.Clear();
+            Failed.Clear();
+            if (_lockedBus is { } bus) bus.unlockChannelGroup();
+            _lockedBus = null;
+            _sfxFound = false;
+            _sfx = default;
+            _listenUntil = 0f;
+        }
+
         private static void SyncListener(FMOD.System core)
         {
             if (RuntimeManager.StudioSystem.getListenerAttributes(0, out ATTRIBUTES_3D ears) != RESULT.OK) return;
@@ -155,10 +174,18 @@ namespace YourBuddy
             if (_sfxFound) return _sfx;
 
             FMOD.Studio.Bus bus = RuntimeManager.GetBus(SfxBus);
-            bus.lockChannelGroup();
-            RuntimeManager.StudioSystem.flushCommands();
-            if (bus.getChannelGroup(out _sfx) == RESULT.OK) _sfxFound = true;
-            else core.getMasterChannelGroup(out _sfx);
+            if (bus.lockChannelGroup() == RESULT.OK)
+            {
+                RuntimeManager.StudioSystem.flushCommands();
+                if (bus.getChannelGroup(out _sfx) == RESULT.OK)
+                {
+                    _lockedBus = bus;
+                    _sfxFound = true;
+                    return _sfx;
+                }
+                bus.unlockChannelGroup();
+            }
+            core.getMasterChannelGroup(out _sfx);
 
             return _sfx;
         }
