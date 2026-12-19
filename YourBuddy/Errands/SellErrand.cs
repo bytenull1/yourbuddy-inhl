@@ -325,11 +325,13 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
         /// <summary>
         /// The box this leg is about. Only a Box or Load leg has one; Run.Current is set before either.
         /// </summary>
-        public Grabbable Box => Run.Current!;
+        public Grabbable Box => CurrentBox(Run);
+
+        private static Grabbable CurrentBox(SellRun run) => run.Current!; // Box and Load legs require a selected box.
 
         private static Vector3 PointOf(SellRun run, SellLeg leg) => leg switch
         {
-            SellLeg.Box => ItemTop(run.Current!),
+            SellLeg.Box => ItemTop(CurrentBox(run)),
             SellLeg.Load => run.Parts.LoadPoint,
             _ => run.Parts.ButtonPoint,
         };
@@ -339,7 +341,7 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
         // not block the sight of its own panel. docs/items.md §4
         private static Transform OwnOf(SellRun run, SellLeg leg) => leg switch
         {
-            SellLeg.Box => run.Current!.transform,
+            SellLeg.Box => CurrentBox(run).transform,
             _ => run.Parts.Station.transform,
         };
 

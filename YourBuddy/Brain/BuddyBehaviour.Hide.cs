@@ -290,11 +290,11 @@ public sealed partial class BuddyBehaviour
         switch (hideState)
         {
             case HideState.Walking:
-                return WalkToHide(out wantMove);
+                return WalkToHide(hideSpot, out wantMove);
             case HideState.Entering:
                 if (Time.time < hidePhaseUntil) break;
 
-                EnterHidingSpot();
+                EnterHidingSpot(hideSpot);
                 break;
             case HideState.Hidden:
                 StayHidden();
@@ -312,10 +312,10 @@ public sealed partial class BuddyBehaviour
     /// <summary>
     /// The plan to the node, then the straight walk to the stand point in front of the doors.
     /// </summary>
-    private Vector3 WalkToHide(out bool wantMove)
+    private Vector3 WalkToHide(HidingSpot spot, out bool wantMove)
     {
         wantMove = false;
-        if (hideSpot != null && hideSpot.Mounted)
+        if (spot.Mounted)
         {
             AbandonHide("you got in first");
             return Vector3.zero;
@@ -355,7 +355,7 @@ public sealed partial class BuddyBehaviour
         toFace.y = 0f;
         if (toFace.sqrMagnitude <= ItemReachDist * ItemReachDist)
         {
-            OpenContainerDoors(hideSpot!.GetComponentsInChildren<Door>(), hideOpened, hideName);
+            OpenContainerDoors(spot.GetComponentsInChildren<Door>(), hideOpened, hideName);
             hideState = HideState.Entering;
             hidePhaseUntil = Time.time + DoorOpenSeconds;
             return Vector3.zero;
@@ -377,9 +377,8 @@ public sealed partial class BuddyBehaviour
     /// Gets into the spot the way the game mounts a player, by teleport since the buddy cannot walk
     /// into furniture. Then the doors it opened are shut behind it.
     /// </summary>
-    private void EnterHidingSpot()
+    private void EnterHidingSpot(HidingSpot spot)
     {
-        HidingSpot spot = hideSpot!;
         if (spot.Mounted)
         {
             AbandonHide("you got in first");
@@ -501,17 +500,17 @@ public sealed partial class BuddyBehaviour
         }
         if (Time.time < hideDoorsShutBy) return false;
 
-        // UpdateHide checked the spot is still there before it called this.
         YourBuddyPlugin.Log.LogInfo($"[fear] {hideName}'s doors are still open {HideDoorShutSeconds:0}s after " +
                                     "shutting them - getting out");
-        hideSkips.Skip(hideSpot!.transform, HideSkipSeconds);
+        if (hideSpot != null) hideSkips.Skip(hideSpot.transform, HideSkipSeconds);
         LeaveHidingSpot("its doors would not shut");
         return false;
     }
 
     private bool AnyHideDoorOpen()
     {
-        foreach (Door door in hideSpot!.GetComponentsInChildren<Door>())
+        if (hideSpot == null) return false;
+        foreach (Door door in hideSpot.GetComponentsInChildren<Door>())
         {
             if (door != null && door.Opened) return true;
         }
@@ -525,7 +524,7 @@ public sealed partial class BuddyBehaviour
     {
         hideStillAfraid = stillAfraid;
         hideLast = "left " + hideName + " - " + why;
-        OpenContainerDoors(hideSpot!.GetComponentsInChildren<Door>(), hideOpened, hideName);
+        if (hideSpot != null) OpenContainerDoors(hideSpot.GetComponentsInChildren<Door>(), hideOpened, hideName);
         hideState = HideState.Leaving;
         hidePhaseUntil = Time.time + DoorOpenSeconds;
     }

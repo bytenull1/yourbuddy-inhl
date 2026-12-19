@@ -137,11 +137,13 @@ internal sealed class SuitFetchErrand(IErrandBody body, BuddySuit suit) : Errand
             AddHome(gear.CachedSuitItem);
             AddHome(gear.CachedLeftHandItem);
             AddHome(gear.CachedRightHandItem);
-            if (gear.CachedBeltItem != null && gear.CachedBeltItem.Inventory is { } belt)
+            var belt = gear.CachedBeltItem != null ? gear.CachedBeltItem.Inventory : null;
+            if (belt != null)
             {
                 for (byte i = 0; i < belt.SlotsCount; i++) AddHome(belt.GetSlotItem(i));
             }
-            if (gear.CachedBackpackItem != null && gear.CachedBackpackItem.Inventory is { } pack)
+            var pack = gear.CachedBackpackItem != null ? gear.CachedBackpackItem.Inventory : null;
+            if (pack != null)
             {
                 for (byte i = 0; i < pack.SlotsOccupied; i++) AddHome(pack.GetItemByIndex(i));
             }

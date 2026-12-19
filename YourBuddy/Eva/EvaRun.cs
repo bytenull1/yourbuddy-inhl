@@ -85,7 +85,7 @@ internal sealed class EvaRun(BuddySuit suit, IErrandBody body)
             return false;
         }
 
-        airlock = null!;
+        airlock = null!; // Suit-only runs stop before the airlock phase.
         stopAfterSuit = true;
         suitReason = playerOrdered ? BuddySuit.SuitReason.Ordered : BuddySuit.SuitReason.Survival;
         Active = true;

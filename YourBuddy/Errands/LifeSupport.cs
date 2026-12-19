@@ -198,15 +198,15 @@ internal sealed class LifeSupport(IErrandBody body)
         {
             text = "terminals off (buddy_order terminal still works)";
         }
-        else if (!body.IsAboardPlayerShip() || GameManager.Instance.PlayerShip!.Environment == null ||
-                 GameManager.Instance.PlayerShip!.Environment.Data == null)
+        else if (!body.IsAboardPlayerShip() || GameManager.Instance.PlayerShip is not SpaceShip ship || ship == null ||
+                 ship.Environment == null || ship.Environment.Data == null)
         {
             // IsAboardPlayerShip is false without a player ship.
             text = "not aboard your ship";
         }
         else
         {
-            var env = GameManager.Instance.PlayerShip!.Environment;
+            var env = ship.Environment;
             int temperature = body.FeltTemperature(env);
             bool lowOxygen = env.Data.Oxygen < OxygenDangerBelow;
             bool badTemperature = temperature < ColdDangerBelow || temperature > HeatDangerAbove;

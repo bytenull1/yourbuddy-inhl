@@ -165,8 +165,9 @@ internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
     {
         // Only a cell that is loading blocks; a spent or idle one is dealt with at the loader.
         // docs/invariants.md#resource-duties-own-only-their-cell
-        ResourceContainer? inserted = loader != null ? GameInternals.ResourceAccess.Current(loader) : null;
-        if (inserted == null || inserted.Value <= 0 || !GameInternals.ResourceAccess.IsLoading(loader!)) return null;
+        if (loader == null) return null;
+        ResourceContainer? inserted = GameInternals.ResourceAccess.Current(loader);
+        if (inserted == null || inserted.Value <= 0 || !GameInternals.ResourceAccess.IsLoading(loader)) return null;
 
         // An inserted cell is inactive; an active one lies in the world while the loader still holds it.
         return inserted.gameObject.activeInHierarchy

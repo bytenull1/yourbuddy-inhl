@@ -184,23 +184,23 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
             if (InUnloadedRoom(item)) Body.LoadRoomOf(item.transform);
             if (TakeBlocker(item) != null) continue;
 
-            if (!NearestBin(item.transform.position, out TrashCan? bin, out ItemDestroyer? slot))
+            if (!NearestBin(item.transform.position, out TrashCan? bin, out ItemDestroyer? slot) || bin == null || slot == null)
             {
                 tidyTry.Failure = $"no trash can within {TidyBinRadius:0}m of '{ItemLabelOf(item)}'";
                 continue;
             }
-            TidyTask toBin = new(this, run, item, null, bin!, slot!, SlotPoint(slot!), true);
+            TidyTask toBin = new(this, run, item, null, bin, slot, SlotPoint(slot), true);
             // Only the item's leg is walked now, but a trash can with no way to it is not set off for.
             if (!Body.HasReachNode(toBin))
             {
-                Skips.Skip(bin!.transform, TidySkipSeconds);
+                Skips.Skip(bin.transform, TidySkipSeconds);
                 tidyTry.Failure = "no nav node near the trash can has a clear walk to it";
                 Trace($"not the trash can at {toBin.TargetPoint:0.0}: {tidyTry.Failure} - skipping it for {TidySkipSeconds:0}s");
                 continue;
             }
 
             Vector3 pickup = spot.From == null ? ItemTop(item) : spot.Point;
-            TidyTask task = new(this, run, item, spot.From, bin!, slot!, pickup, false);
+            TidyTask task = new(this, run, item, spot.From, bin, slot, pickup, false);
             SetOffResult set = SetOff(task, Begin, tidyTry, TidyMaxPlans);
             if (set == SetOffResult.Later) return Park(tidyTry, out report);
             if (set == SetOffResult.NoPlansLeft) break;
