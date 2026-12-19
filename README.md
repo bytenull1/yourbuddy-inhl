@@ -38,7 +38,7 @@ bit unnerving. Try it yourself.
 You can install YourBuddy via a mod manager (such as Thunderstore Mod Manager or r2modman), which installs `BepInExPack`, `NPC_Core`, and `INHL_EntrypointPatcher` automatically, or manually:
 
 1. Extract the matching [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/) archive into the game folder:
-   - **Windows x64:** `BepInEx_win_x64_5.4.23.6.zip` beside `IsolatedInhale.exe`;
+   - **Windows x64:** `BepInEx_win_x64_5.4.23.6.zip` beside `Isolated Inhale.exe`;
    - **Linux/macOS:** `BepInEx_linux_x64_5.4.23.6.zip` or `BepInEx_macos_universal_5.4.23.6.zip`, launch the game through `run_bepinex.sh`, setting `executable_name` to the `.x86_64` file or the `.app` folder.
 2. Extract the [YourBuddy](https://github.com/bytenull1/yourbuddy-inhl/releases)
    directly into the same game folder.
