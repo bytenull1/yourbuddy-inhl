@@ -32,7 +32,7 @@ jobs:
           global-json-file: yourbuddy-inhl/global.json
       - name: Verify C# formatting
         working-directory: yourbuddy-inhl
-        run: dotnet format whitespace . --folder --verify-no-changes
+        run: dotnet format whitespace . --folder --verify-no-changes --exclude decompiled assetripper
       - name: Check harnesses
         run: |
           for p in CommandChecks ResourceChecks ResourceJobChecks ItemPolicyChecks; do

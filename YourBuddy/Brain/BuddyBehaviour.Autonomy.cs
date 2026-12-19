@@ -1,11 +1,14 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using NPC.Core.World;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
 using Space;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -381,7 +384,7 @@ namespace YourBuddy
         /// The [mind] lines, shared by the HUD and buddy_dev mind. Test commands: buddy_dev bout, buddy_order terminal, buddy_order snack, buddy_order tidy, buddy_order sell, buddy_order play, buddy_order fetchsuit.
         /// </summary>
         internal string DescribeTimers() =>
-            AppendErrands(new System.Text.StringBuilder("Mind: ").Append(DescribeMind()).Append("\nWhy: ").Append(DescribeUrges()))
+            AppendErrands(new StringBuilder("Mind: ").Append(DescribeMind()).Append("\nWhy: ").Append(DescribeUrges()))
                 .Append("\nAnomalies: ").Append(AnomalyDirector.Describe()).ToString();
 
         /// <summary>
@@ -394,13 +397,13 @@ namespace YourBuddy
         {
             string mind = DescribeMind();
             const string standingDown = "standing down - ";
-            if (mind.StartsWith(standingDown, System.StringComparison.Ordinal))
+            if (mind.StartsWith(standingDown, StringComparison.Ordinal))
             {
                 string reason = mind[standingDown.Length..];
-                bool shownElsewhere = reason == DescribeReachTask() || reason.StartsWith("order '", System.StringComparison.Ordinal);
+                bool shownElsewhere = reason == DescribeReachTask() || reason.StartsWith("order '", StringComparison.Ordinal);
                 return shownElsewhere ? null : "Mind: " + mind;
             }
-            return "Mind: " + mind + (urgeReport.Length > 0 && !urgeReport.StartsWith(standingDown, System.StringComparison.Ordinal) ? "\nWhy: " + urgeReport : "");
+            return "Mind: " + mind + (urgeReport.Length > 0 && !urgeReport.StartsWith(standingDown, StringComparison.Ordinal) ? "\nWhy: " + urgeReport : "");
         }
 
         /// <summary>
@@ -507,8 +510,7 @@ namespace YourBuddy
             orderedSide = previous == null
                 ? NavGraph.NearestActiveNodeOwner(transform.position, DecideNodeOwnerRadius)
                 : RandomIndoorOwner();
-            int shipRooms;
-            orderedSideUntil = Time.time + RollWanderBout(orderedSide, out shipRooms);
+            orderedSideUntil = Time.time + RollWanderBout(orderedSide, out int shipRooms);
             YourBuddyPlugin.Log.LogInfo(orderedSide == null
                 ? "[mind] Ordered wander: no owner found, any node will do"
                 : $"[mind] Ordered wander on '{orderedSide}' for {orderedSideUntil - Time.time:0}s" +
@@ -526,8 +528,8 @@ namespace YourBuddy
         }
 
         // The docked station's docking corridor, by room name; looked up once per station.
-        private System.Predicate<Vector3> inDockCorridor = null!; // set in Awake
-        private System.Predicate<Vector3> nearMonsterOrCorridor = null!; // set in Awake
+        private Predicate<Vector3> inDockCorridor = null!; // set in Awake
+        private Predicate<Vector3> nearMonsterOrCorridor = null!; // set in Awake
         private string? corridorStation = null;
         private string? corridorRoom = null;
         private float corridorTraceAt = 0f;
@@ -536,7 +538,7 @@ namespace YourBuddy
         /// What a wander turns down: nodes near the monster while on edge, and the docking corridor.
         /// Null when neither applies. docs/behaviour.md#where-a-wander-ends
         /// </summary>
-        private System.Predicate<Vector3>? WanderAvoid()
+        private Predicate<Vector3>? WanderAvoid()
         {
             bool docked = DockCorridorRoom() != null;
             bool onEdge = fearState != FearState.Calm;
@@ -547,14 +549,13 @@ namespace YourBuddy
 
         private string? DockCorridorRoom()
         {
-            GameManager gm = GameManager.Instance;
-            string? station = gm != null && gm.PlayerShip != null ? gm.PlayerShip.Autopilot.DockedStation : null;
-            if (string.IsNullOrEmpty(station)) return null;
+            string? station = DockedStation();
+            if (station == null) return null;
             if (station == corridorStation) return corridorRoom;
 
             corridorStation = station;
             SpaceStation? spaceStation = StationNamed(station);
-            Room? room = spaceStation != null ? GameInternals.DockerAccess.GetEntryRoom(spaceStation.Docker) : null;
+            Room? room = spaceStation != null ? GameInternals.DockerAccess.EntryRoom(spaceStation.Docker) : null;
             corridorRoom = room != null ? room.gameObject.name : null;
             YourBuddyPlugin.Log.LogInfo(corridorRoom != null
                 ? $"[mind] Wander goals at {station} leave out its docking corridor '{corridorRoom}' ({CorridorNodes()})"

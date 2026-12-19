@@ -191,14 +191,15 @@ namespace YourBuddy
 
                 // A short vowel followed by one consonant: stop -> stopping, stopped.
                 int n = word.Length;
-                if (n >= 3 && IsConsonant(word[n - 3]) && "aeiou".IndexOf(word[n - 2]) >= 0 &&
-                    IsConsonant(word[n - 1]) && "wxy".IndexOf(word[n - 1]) < 0 &&
+                if (n >= 3 && IsConsonant(word[n - 3]) && IsVowel(word[n - 2]) &&
+                    IsConsonant(word[n - 1]) && word[n - 1] is not ('w' or 'x' or 'y') &&
                     HasExact(text, word + word[n - 1] + "ing", word + word[n - 1] + "ed")) return true;
             }
             return false;
         }
 
-        private static bool IsConsonant(char c) => c is >= 'a' and <= 'z' && !"aeiou".Contains(c);
+        private static bool IsVowel(char c) => c is 'a' or 'e' or 'i' or 'o' or 'u';
+        private static bool IsConsonant(char c) => c is >= 'a' and <= 'z' && !IsVowel(c);
 
         private static bool HasExact(string text, params string[] keywords)
         {

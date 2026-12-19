@@ -1,3 +1,4 @@
+using System;
 using Space.Enums;
 
 namespace YourBuddy
@@ -16,15 +17,18 @@ namespace YourBuddy
         internal static ResourceType Type(int kind) => Kinds[kind].Type;
         internal static string Article(int kind) => kind == Fuel ? "a" : "an";
 
-        // The kind a typed label names, or -1.
-        internal static int Of(string label)
+        internal static bool TryParse(string label, out int kind)
         {
-            string key = label.ToLowerInvariant();
-            for (int kind = 0; kind < Kinds.Length; kind++)
+            for (int i = 0; i < Kinds.Length; i++)
             {
-                if (Kinds[kind].Label == key) return kind;
+                if (string.Equals(Kinds[i].Label, label, StringComparison.OrdinalIgnoreCase))
+                {
+                    kind = i;
+                    return true;
+                }
             }
-            return -1;
+            kind = -1;
+            return false;
         }
 
         internal static string LabelOf(ResourceType type)

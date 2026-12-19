@@ -153,7 +153,7 @@ namespace YourBuddy
             }
             foreach (EquipmentHolder holder in SceneSweeps.WithInactive<EquipmentHolder>())
             {
-                if (holder != null && holder.Item is Suit shown && IsAboard(holder.transform)) AddHome(shown);
+                if (holder != null && holder.Item != null && holder.Item is Suit shown && IsAboard(holder.transform)) AddHome(shown);
             }
             foreach (BuddyBehaviour buddy in BuddyManager.Snapshot())
             {
@@ -166,7 +166,7 @@ namespace YourBuddy
 
         private static void AddHome(Grabbable? item)
         {
-            if (item is Suit { Isolated: true } suit) HomeSuits.Add(suit);
+            if (item != null && item is Suit suit && suit.Isolated) HomeSuits.Add(suit);
         }
 
         private static bool IsAboard(Transform t)
@@ -341,8 +341,8 @@ namespace YourBuddy
                 SpaceShip? ship = GameManager.Instance != null ? GameManager.Instance.PlayerShip : null;
                 if (ship == null || ship.Airlock == null) return Vector3.zero;
 
-                Gate? inner = GameInternals.AirlockAccess.GetInnerDoor(ship.Airlock);
-                Gate? outer = GameInternals.AirlockAccess.GetOuterDoor(ship.Airlock);
+                Gate? inner = ship.Airlock.InnerDoor;
+                Gate? outer = ship.Airlock.OuterDoor;
                 if (inner == null || outer == null) return ship.Airlock.transform.position;
 
                 Vector3 inward = inner.transform.position - outer.transform.position;

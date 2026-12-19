@@ -103,8 +103,16 @@ namespace YourBuddy
         /// <summary>
         /// The title the talk window shows instead of its name, once. docs/anomalies.md#wrongname
         /// </summary>
-        internal string? TitleOverride =>
-            wrongTitle != null && Time.time < wrongTitleUntil && !(NpcPlayer.Pilot is { } player && AirStopsAnomaly(player)) ? wrongTitle : null;
+        internal string? TitleOverride
+        {
+            get
+            {
+                if (wrongTitle == null || Time.time >= wrongTitleUntil) return null;
+
+                Player? player = NpcPlayer.Pilot;
+                return player != null && AirStopsAnomaly(player) ? null : wrongTitle;
+            }
+        }
 
         // Starting
 
@@ -213,9 +221,8 @@ namespace YourBuddy
         /// </summary>
         private static bool DockedTogether(string? yours, string? its)
         {
-            GameManager gm = GameManager.Instance;
-            string? docked = gm != null && gm.PlayerShip != null ? gm.PlayerShip.Autopilot.DockedStation : null;
-            if (string.IsNullOrEmpty(docked)) return false;
+            string? docked = DockedStation();
+            if (docked == null) return false;
 
             return (yours == NavGraph.ShipOwner && its == docked) || (yours == docked && its == NavGraph.ShipOwner);
         }
@@ -681,40 +688,24 @@ namespace YourBuddy
         /// Whether the anomaly holds the body still, and where it looks standing still. One table for
         /// OverrideMovement and TryIdleFacing.
         /// </summary>
-        private (bool Holds, AnomalyFacing Facing) AnomalyPose()
+        private (bool Holds, AnomalyFacing Facing) AnomalyPose() => anomaly switch
         {
-            switch (anomaly)
-            {
-                case AnomalyKind.Noises:
-                    // Walking up as a Follow does, then still at your back.
-                    return anomalyComing ? (false, AnomalyFacing.Usual) : (true, AnomalyFacing.You);
-                case AnomalyKind.Pipe:
-                    // Put the pipe down: still, facing you, until you look away and it is gone.
-                    return anomalyStep >= 2 ? (true, vanished ? AnomalyFacing.Usual : AnomalyFacing.You) : (false, AnomalyFacing.Usual);
-                case AnomalyKind.BehindYou:
-                case AnomalyKind.Move:
-                    return (true, AnomalyFacing.You);
-                case AnomalyKind.Statue:
-                case AnomalyKind.Stalker:
-                    return anomalySeen ? (true, AnomalyFacing.You) : (false, AnomalyFacing.Usual);
-                case AnomalyKind.Bloody:
-                    // Got away from you, so it stays there to get clean.
-                    return (anomalyStep == 2, AnomalyFacing.Usual);
-                case AnomalyKind.WindowStare:
-                case AnomalyKind.WallStare:
-                    return anomalyWalking ? (false, AnomalyFacing.Usual) : (true, AnomalyFacing.Point);
-                case AnomalyKind.Meat:
-                    // Over the meat, back to the door; then at you, caught, and cornered.
-                    if (anomalyWalking) return (false, AnomalyFacing.Usual);
-
-                    return (true, vanished ? AnomalyFacing.Usual : anomalyStep == 0 ? AnomalyFacing.Point : AnomalyFacing.You);
-                case AnomalyKind.BotTalk:
-                    // The robot while they talk, you for the look round; once away, the usual facing.
-                    return (!anomalyWalking, anomalyStep switch { 0 => AnomalyFacing.Point, 1 => AnomalyFacing.You, _ => AnomalyFacing.Usual });
-                default:
-                    return (false, AnomalyFacing.Usual);
-            }
-        }
+            // Walking up as a Follow does, then still at your back.
+            AnomalyKind.Noises => anomalyComing ? (false, AnomalyFacing.Usual) : (true, AnomalyFacing.You),
+            // Put the pipe down: still, facing you, until you look away and it is gone.
+            AnomalyKind.Pipe => anomalyStep >= 2 ? (true, vanished ? AnomalyFacing.Usual : AnomalyFacing.You) : (false, AnomalyFacing.Usual),
+            AnomalyKind.BehindYou or AnomalyKind.Move => (true, AnomalyFacing.You),
+            AnomalyKind.Statue or AnomalyKind.Stalker => anomalySeen ? (true, AnomalyFacing.You) : (false, AnomalyFacing.Usual),
+            // Got away from you, so it stays there to get clean.
+            AnomalyKind.Bloody => (anomalyStep == 2, AnomalyFacing.Usual),
+            AnomalyKind.WindowStare or AnomalyKind.WallStare => anomalyWalking ? (false, AnomalyFacing.Usual) : (true, AnomalyFacing.Point),
+            // Over the meat, back to the door; then at you, caught, and cornered.
+            AnomalyKind.Meat => anomalyWalking ? (false, AnomalyFacing.Usual)
+                : (true, vanished ? AnomalyFacing.Usual : anomalyStep == 0 ? AnomalyFacing.Point : AnomalyFacing.You),
+            // The robot while they talk, you for the look round; once away, the usual facing.
+            AnomalyKind.BotTalk => (!anomalyWalking, anomalyStep switch { 0 => AnomalyFacing.Point, 1 => AnomalyFacing.You, _ => AnomalyFacing.Usual }),
+            _ => (false, AnomalyFacing.Usual),
+        };
 
         /// <summary>
         /// OverrideMovement's turn. True while the anomaly holds the buddy still. Fear ends any but a vanish.
@@ -765,9 +756,8 @@ namespace YourBuddy
         /// </summary>
         internal void EndAnomaly(string why)
         {
-            if (!anomaly.HasValue) return;
+            if (anomaly is not { } kind) return;
 
-            AnomalyKind kind = anomaly.Value;
             anomaly = null;
             Reappear();
             TakeGoreOff();
@@ -887,8 +877,8 @@ namespace YourBuddy
         /// </summary>
         internal string DescribeAnomaly()
         {
-            string now = anomaly.HasValue
-                ? Anomalies.Info(anomaly.Value).Name + (vanished ? ", gone" : anomalyWalking || anomalyComing ? ", on the way" : "") +
+            string now = anomaly is { } active
+                ? Anomalies.Info(active).Name + (vanished ? ", gone" : anomalyWalking || anomalyComing ? ", on the way" : "") +
                   (anomalyWitnessed ? ", seen" : "") +
                   $", {Mathf.Max(0f, anomalyUntil - Time.time):0}s"
                 : "none";

@@ -1,4 +1,6 @@
 using NPC.Core;
+using System;
+using System.Text;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
 using UnityEngine;
@@ -114,8 +116,8 @@ namespace YourBuddy
         public string StartNow(string which)
         {
             TerminalKind kind;
-            if (which.StartsWith("o", System.StringComparison.OrdinalIgnoreCase)) kind = TerminalKind.Oxygen;
-            else if (which.StartsWith("c", System.StringComparison.OrdinalIgnoreCase)) kind = TerminalKind.Climate;
+            if (which.StartsWith("o", StringComparison.OrdinalIgnoreCase)) kind = TerminalKind.Oxygen;
+            else if (which.StartsWith("c", StringComparison.OrdinalIgnoreCase)) kind = TerminalKind.Climate;
             else return "Which one: oxygen or climate?";
 
             string? busy = body.BusyForCommand();
@@ -196,13 +198,15 @@ namespace YourBuddy
             {
                 text = "terminals off (buddy_order terminal still works)";
             }
-            else if (!body.IsAboardPlayerShip() || GameManager.Instance.PlayerShip!.Environment is not { Data: not null } env)
+            else if (!body.IsAboardPlayerShip() || GameManager.Instance.PlayerShip!.Environment == null ||
+                     GameManager.Instance.PlayerShip!.Environment.Data == null)
             {
                 // IsAboardPlayerShip is false without a player ship.
                 text = "not aboard your ship";
             }
             else
             {
+                var env = GameManager.Instance.PlayerShip!.Environment;
                 int temperature = body.FeltTemperature(env);
                 bool lowOxygen = env.Data.Oxygen < OxygenDangerBelow;
                 bool badTemperature = temperature < ColdDangerBelow || temperature > HeatDangerAbove;
@@ -210,12 +214,13 @@ namespace YourBuddy
                        $"{env.Data.Temperature / 100f:0.0}C{(badTemperature ? " BAD" : "")}" +
                        (lowOxygen || badTemperature ? " - wants a unit on" : " - fine");
             }
+            StringBuilder builder = new(text);
             for (int i = 0; i < terminalRetryAt.Length; i++)
             {
                 float wait = terminalRetryAt[i] - Time.time;
-                if (wait > 0f) text += $"; {TerminalName((TerminalKind)i)} retry in {wait:0}s";
+                if (wait > 0f) builder.Append($"; {TerminalName((TerminalKind)i)} retry in {wait:0}s");
             }
-            return text;
+            return builder.ToString();
         }
 
         /// <summary>

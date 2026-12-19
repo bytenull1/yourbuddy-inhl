@@ -41,7 +41,8 @@ namespace YourBuddy
         /// </summary>
         private string? StartMove(Transform you)
         {
-            if (StationUnder(you.position) is not { } station) return "you are not aboard a station - it joins you only on another station";
+            SpaceStation? station = StationUnder(you.position);
+            if (station == null) return "you are not aboard a station - it joins you only on another station";
 
             string yours = station.gameObject.name;
             string from = agent.CurrentOwner ?? "?";

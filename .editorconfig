@@ -68,3 +68,10 @@ dotnet_diagnostic.IDE0060.severity = warning
 
 # IDE0130: Namespace does not match folder structure
 dotnet_diagnostic.IDE0130.severity = none
+
+# Local game exports and scratch trees must never be formatted or analyzed.
+[decompiled/**]
+generated_code = true
+
+[assetripper/**]
+generated_code = true

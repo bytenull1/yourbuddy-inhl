@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json.Linq;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace YourBuddy
@@ -43,7 +43,11 @@ namespace YourBuddy
                 if (stream == null) throw new InvalidDataException("not in the dll");
 
                 using StreamReader reader = new(stream);
-                model = Build(JObject.Parse(reader.ReadToEnd()), resource);
+                using JsonTextReader jsonReader = new(reader);
+                BbModelData? data = JsonSerializer.CreateDefault().Deserialize<BbModelData>(jsonReader);
+                if (data == null) throw new InvalidDataException("empty model JSON");
+
+                model = Build(data, resource);
             }
             catch (Exception ex)
             {
@@ -53,37 +57,42 @@ namespace YourBuddy
             return model;
         }
 
-        private static Model Build(JObject json, string resource)
+        private static Model Build(BbModelData json, string resource)
         {
+            BbTexture? firstTexture = json.Textures is { Count: > 0 } ? json.Textures[0] : null;
             // A texture's own UV size wins over the project's (per_texture_uv_size in the free format).
-            float texW = (float?)json["textures"]?[0]?["uv_width"] ?? (float?)json["resolution"]?["width"] ?? 16f;
-            float texH = (float?)json["textures"]?[0]?["uv_height"] ?? (float?)json["resolution"]?["height"] ?? 16f;
+            float texW = firstTexture?.UvWidth ?? json.Resolution?.Width ?? 16f;
+            float texH = firstTexture?.UvHeight ?? json.Resolution?.Height ?? 16f;
             List<Vector3> vertices = [];
             List<Vector3> normals = [];
             List<Vector2> uvs = [];
             List<int> triangles = [];
-            foreach (JToken element in json["elements"] ?? new JArray())
+            if (json.Elements != null)
             {
-                string type = (string?)element["type"] ?? "cube";
-                if (type == "mesh")
+                foreach (BbElement? element in json.Elements)
                 {
-                    AddMesh(element, resource, texW, texH, vertices, normals, uvs, triangles);
-                    continue;
-                }
-                if (type != "cube") continue;
+                    if (element == null) continue;
 
-                Vector3 from = Vec(element["from"]);
-                Vector3 to = Vec(element["to"]);
-                if (Vec(element["rotation"]) != Vector3.zero)
-                {
-                    YourBuddyPlugin.Log.LogWarning($"[anomaly] {resource}: cube '{element["name"]}' is rotated - drawn unrotated");
-                }
-                foreach (string face in FaceNames)
-                {
-                    JToken? data = element["faces"]?[face];
-                    if (data == null || data["texture"] == null || data["texture"]!.Type == JTokenType.Null) continue;
+                    string type = element.Type ?? "cube";
+                    if (type == "mesh")
+                    {
+                        AddMesh(element, resource, texW, texH, vertices, normals, uvs, triangles);
+                        continue;
+                    }
+                    if (type != "cube") continue;
 
-                    AddFace(face, from, to, data["uv"], texW, texH, vertices, normals, uvs, triangles);
+                    Vector3 from = Vec(element.From);
+                    Vector3 to = Vec(element.To);
+                    if (Vec(element.Rotation) != Vector3.zero)
+                    {
+                        YourBuddyPlugin.Log.LogWarning($"[anomaly] {resource}: cube '{element.Name}' is rotated - drawn unrotated");
+                    }
+                    foreach (string face in FaceNames)
+                    {
+                        if (element.Faces == null || !element.Faces.TryGetValue(face, out BbFace? data) || data?.Texture == null) continue;
+
+                        AddFace(face, from, to, data.Uv.Rect, texW, texH, vertices, normals, uvs, triangles);
+                    }
                 }
             }
             Mesh mesh = new() { name = resource };
@@ -93,7 +102,7 @@ namespace YourBuddy
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
 
-            string source = (string?)json["textures"]?[0]?["source"] ?? "";
+            string source = firstTexture?.Source ?? "";
             int comma = source.IndexOf(',');
             Texture2D texture = new(2, 2, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
             if (comma < 0 || !texture.LoadImage(Convert.FromBase64String(source[(comma + 1)..])))
@@ -111,7 +120,7 @@ namespace YourBuddy
         /// One face as Blockbench draws it, with corners top-left, top-right, bottom-right, bottom-left seen
         /// from outside, matching the face's UV rectangle. Blockbench's z is mirrored into Unity's.
         /// </summary>
-        private static void AddFace(string face, Vector3 a, Vector3 b, JToken? uv, float texW, float texH,
+        private static void AddFace(string face, Vector3 a, Vector3 b, float?[]? uv, float texW, float texH,
             List<Vector3> vertices, List<Vector3> normals, List<Vector2> uvs, List<int> triangles)
         {
             (Vector3[] corners, Vector3 normal) = face switch
@@ -124,7 +133,10 @@ namespace YourBuddy
                 _ => (new[] { V(a.x, a.y, b.z), V(b.x, a.y, b.z), V(b.x, a.y, a.z), V(a.x, a.y, a.z) }, Vector3.down),
             };
             Vector3 unityNormal = new(normal.x, normal.y, -normal.z);
-            float u0 = (float?)uv?[0] ?? 0f, v0 = (float?)uv?[1] ?? 0f, u1 = (float?)uv?[2] ?? 0f, v1 = (float?)uv?[3] ?? 0f;
+            float u0 = uv is { Length: > 0 } ? uv[0] ?? 0f : 0f;
+            float v0 = uv is { Length: > 1 } ? uv[1] ?? 0f : 0f;
+            float u1 = uv is { Length: > 2 } ? uv[2] ?? 0f : 0f;
+            float v1 = uv is { Length: > 3 } ? uv[3] ?? 0f : 0f;
             Vector2[] faceUvs = [new(u0, v0), new(u1, v0), new(u1, v1), new(u0, v1)];
             int first = vertices.Count;
             for (int i = 0; i < 4; i++)
@@ -143,39 +155,54 @@ namespace YourBuddy
         /// A mesh element of triangles and quads, with normals smoothed over shared vertices. Blockbench
         /// winds faces counter-clockwise from outside; the z mirror reverses that for Unity.
         /// </summary>
-        private static void AddMesh(JToken element, string resource, float texW, float texH,
+        private static void AddMesh(BbElement element, string resource, float texW, float texH,
             List<Vector3> vertices, List<Vector3> normals, List<Vector2> uvs, List<int> triangles)
         {
-            if (Vec(element["rotation"]) != Vector3.zero)
+            if (Vec(element.Rotation) != Vector3.zero)
             {
-                YourBuddyPlugin.Log.LogWarning($"[anomaly] {resource}: mesh '{element["name"]}' is rotated - drawn unrotated");
+                YourBuddyPlugin.Log.LogWarning($"[anomaly] {resource}: mesh '{element.Name}' is rotated - drawn unrotated");
             }
-            Vector3 origin = Vec(element["origin"]);
+            Vector3 origin = Vec(element.Origin);
             Dictionary<string, Vector3> points = [];
-            foreach (JProperty vertex in (element["vertices"] as JObject)?.Properties() ?? [])
+            if (element.Vertices != null)
             {
-                points[vertex.Name] = origin + Vec(vertex.Value);
+                foreach (KeyValuePair<string, float?[]?> vertex in element.Vertices)
+                {
+                    points[vertex.Key] = origin + Vec(vertex.Value);
+                }
             }
 
             // Corners of every triangle, as (vertex key, uv), and each key's area-weighted normal.
             List<(string Key, Vector2 Uv)> corners = [];
             Dictionary<string, Vector3> smooth = [];
-            foreach (JToken face in (element["faces"] as JObject)?.PropertyValues() ?? [])
+            if (element.Faces != null)
             {
-                if (face["texture"] == null || face["texture"]!.Type == JTokenType.Null) continue;
-
-                List<string> keys = face["vertices"]?.Values<string>().OfType<string>().Where(points.ContainsKey).ToList() ?? [];
-                if (keys.Count == 4) keys = SortQuad(keys, points);
-                else if (keys.Count != 3) continue;
-
-                for (int i = 1; i + 1 < keys.Count; i++)
+                foreach (BbFace? face in element.Faces.Values)
                 {
-                    string[] tri = [keys[0], keys[i], keys[i + 1]];
-                    Vector3 n = Vector3.Cross(points[tri[1]] - points[tri[0]], points[tri[2]] - points[tri[0]]);
-                    foreach (string key in tri)
+                    if (face?.Texture == null) continue;
+
+                    List<string> keys = [];
+                    if (face.Vertices != null)
                     {
-                        smooth[key] = smooth.TryGetValue(key, out Vector3 sum) ? sum + n : n;
-                        corners.Add((key, Vec2(face["uv"]?[key])));
+                        foreach (string? vertexKey in face.Vertices)
+                        {
+                            if (vertexKey != null && points.ContainsKey(vertexKey)) keys.Add(vertexKey);
+                        }
+                    }
+                    if (keys.Count == 4) keys = SortQuad(keys, points);
+                    else if (keys.Count != 3) continue;
+
+                    Dictionary<string, float?[]?>? uvByVertex = face.Uv.ByVertex;
+                    for (int i = 1; i + 1 < keys.Count; i++)
+                    {
+                        string[] tri = [keys[0], keys[i], keys[i + 1]];
+                        Vector3 n = Vector3.Cross(points[tri[1]] - points[tri[0]], points[tri[2]] - points[tri[0]]);
+                        foreach (string key in tri)
+                        {
+                            smooth[key] = smooth.TryGetValue(key, out Vector3 sum) ? sum + n : n;
+                            float?[]? uv = uvByVertex != null && uvByVertex.TryGetValue(key, out float?[]? found) ? found : null;
+                            corners.Add((key, Vec2(uv)));
+                        }
                     }
                 }
             }
@@ -293,10 +320,80 @@ namespace YourBuddy
 
         private static Vector3 V(float x, float y, float z) => new(x, y, z);
 
-        private static Vector2 Vec2(JToken? token) =>
-            token is JArray { Count: >= 2 } a ? new Vector2((float)a[0], (float)a[1]) : Vector2.zero;
+        private static Vector2 Vec2(float?[]? values) =>
+            values is { Length: >= 2 } ? new Vector2(values[0] ?? 0f, values[1] ?? 0f) : Vector2.zero;
 
-        private static Vector3 Vec(JToken? token) =>
-            token is JArray { Count: >= 3 } a ? new Vector3((float)a[0], (float)a[1], (float)a[2]) : Vector3.zero;
+        private static Vector3 Vec(float?[]? values) =>
+            values is { Length: >= 3 } ? new Vector3(values[0] ?? 0f, values[1] ?? 0f, values[2] ?? 0f) : Vector3.zero;
+
+        private sealed class BbModelData
+        {
+            [JsonProperty("resolution")] public BbResolution? Resolution { get; set; }
+            [JsonProperty("textures")] public List<BbTexture?>? Textures { get; set; }
+            [JsonProperty("elements")] public List<BbElement?>? Elements { get; set; }
+        }
+
+        private sealed class BbResolution
+        {
+            [JsonProperty("width")] public float? Width { get; set; }
+            [JsonProperty("height")] public float? Height { get; set; }
+        }
+
+        private sealed class BbTexture
+        {
+            [JsonProperty("uv_width")] public float? UvWidth { get; set; }
+            [JsonProperty("uv_height")] public float? UvHeight { get; set; }
+            [JsonProperty("source")] public string? Source { get; set; }
+        }
+
+        private sealed class BbElement
+        {
+            [JsonProperty("type")] public string? Type { get; set; }
+            [JsonProperty("name")] public string? Name { get; set; }
+            [JsonProperty("from")] public float?[]? From { get; set; }
+            [JsonProperty("to")] public float?[]? To { get; set; }
+            [JsonProperty("origin")] public float?[]? Origin { get; set; }
+            [JsonProperty("rotation")] public float?[]? Rotation { get; set; }
+            [JsonProperty("vertices")] public Dictionary<string, float?[]?>? Vertices { get; set; }
+            [JsonProperty("faces")] public Dictionary<string, BbFace?>? Faces { get; set; }
+        }
+
+        private sealed class BbFace
+        {
+            [JsonProperty("texture")] public object? Texture { get; set; }
+            [JsonProperty("uv")] public BbUv Uv { get; set; }
+            [JsonProperty("vertices")] public List<string?>? Vertices { get; set; }
+        }
+
+        [JsonConverter(typeof(BbUvConverter))]
+        private readonly struct BbUv(float?[]? rect, Dictionary<string, float?[]?>? byVertex)
+        {
+            public readonly float?[]? Rect = rect;
+            public readonly Dictionary<string, float?[]?>? ByVertex = byVertex;
+        }
+
+        private sealed class BbUvConverter : JsonConverter<BbUv>
+        {
+            public override bool CanWrite => false;
+
+            public override void WriteJson(JsonWriter writer, BbUv value, JsonSerializer serializer) =>
+                throw new NotSupportedException();
+
+            public override BbUv ReadJson(JsonReader reader, Type objectType, BbUv existingValue, bool hasExistingValue, JsonSerializer serializer)
+            {
+                switch (reader.TokenType)
+                {
+                    case JsonToken.StartArray:
+                        return new BbUv(serializer.Deserialize<float?[]>(reader), null);
+                    case JsonToken.StartObject:
+                        return new BbUv(null, serializer.Deserialize<Dictionary<string, float?[]?>>(reader));
+                    case JsonToken.Null:
+                        return default;
+                    default:
+                        reader.Skip();
+                        return default;
+                }
+            }
+        }
     }
 }

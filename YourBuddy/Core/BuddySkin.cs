@@ -17,13 +17,7 @@ namespace YourBuddy
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int Color_ = Shader.PropertyToID("_Color");
 
-        private sealed class Original(Texture? baseMap, Texture? mainTex, Color? baseTint, Color? tint)
-        {
-            internal readonly Texture? BaseMap = baseMap;
-            internal readonly Texture? MainTex = mainTex;
-            internal readonly Color? BaseTint = baseTint;
-            internal readonly Color? Tint = tint;
-        }
+        private sealed record Original(Texture? BaseMap, Texture? MainTex, Color? BaseTint, Color? Tint);
 
         /// <summary>
         /// A material's first look, kept so "default" can restore it. Materials are per buddy instances.
@@ -79,7 +73,7 @@ namespace YourBuddy
         /// <summary>
         /// Runs `change` on every skinned material of the body and returns how many it changed.
         /// </summary>
-        private static int Change(Component body, System.Func<Material, bool> change)
+        private static int Change(Component body, Func<Material, bool> change)
         {
             int changed = 0;
             foreach (SkinnedMeshRenderer renderer in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))

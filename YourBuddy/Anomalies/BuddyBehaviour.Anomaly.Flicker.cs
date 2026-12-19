@@ -11,7 +11,7 @@ namespace YourBuddy
         private Texture2D? flickerTexture = null;
         private Texture? flickerWearing = null;
         private bool flickerOn = false;
-        private int flickerBeat = 0;
+        private int? flickerBeat;
         private const float FlickerWaitSeconds = 240f;
         private const float FlickerMinDist = 1.5f;
         private const float FlickerMaxDist = 7f;
@@ -41,7 +41,7 @@ namespace YourBuddy
             StartHold(kind, FlickerWaitSeconds, keepPlan: true);
             flickerTexture = texture;
             flickerWearing = wearing;
-            flickerBeat = -1;
+            flickerBeat = null;
             return null;
         }
 
@@ -52,7 +52,7 @@ namespace YourBuddy
                 EndAnomaly("its look changed");
                 return;
             }
-            if (flickerBeat < 0)
+            if (flickerBeat is not { } beat)
             {
                 if (now >= anomalyUntil)
                 {
@@ -61,6 +61,7 @@ namespace YourBuddy
                 }
                 if (!FacesYouClose(dist)) return;
 
+                beat = 0;
                 flickerBeat = 0;
                 anomalyStepAt = now;
                 anomalyWitnessed = true;
@@ -70,14 +71,14 @@ namespace YourBuddy
             if (now < anomalyStepAt) return;
 
             float[] beats = anomaly == AnomalyKind.Smile ? SmileBeats : FleshBeats;
-            if (flickerBeat >= beats.Length)
+            if (beat >= beats.Length)
             {
                 EndAnomaly("a blink");
                 return;
             }
-            ShowFlicker(flickerBeat % 2 == 0);
-            anomalyStepAt = now + beats[flickerBeat];
-            flickerBeat++;
+            ShowFlicker(beat % 2 == 0);
+            anomalyStepAt = now + beats[beat];
+            flickerBeat = beat + 1;
         }
 
         /// <summary>

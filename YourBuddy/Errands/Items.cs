@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using NPC.Core;
 using NPC.Core.Agents;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -96,7 +98,7 @@ namespace YourBuddy
         /// </summary>
         public static string BaseName(string name)
         {
-            int copy = name.IndexOf(" (", System.StringComparison.Ordinal);
+            int copy = name.IndexOf(" (", StringComparison.Ordinal);
             return copy > 0 ? name[..copy] : name;
         }
 
@@ -284,7 +286,7 @@ namespace YourBuddy
                 {
                     if (!child.TryGetComponent(out Furniture furniture)) continue;
 
-                    contents = GameInternals.FurnitureAccess.GetItemMover(furniture);
+                    contents = GameInternals.FurnitureAccess.ItemMover(furniture);
                     if (contents != null) return parent;
                 }
             }
@@ -307,13 +309,13 @@ namespace YourBuddy
         public static string ContainerKind(Transform container)
         {
             string name = container.name;
-            if (name.Contains("Fridge")) return "fridge";
+            if (name.Contains("Fridge", StringComparison.Ordinal)) return "fridge";
 
-            if (name.Contains("Closet") || name.Contains("Cabinet")) return "cabinet";
+            if (name.Contains("Closet", StringComparison.Ordinal) || name.Contains("Cabinet", StringComparison.Ordinal)) return "cabinet";
 
-            if (name.Contains("Chest")) return "chest";
+            if (name.Contains("Chest", StringComparison.Ordinal)) return "chest";
 
-            return name.Contains("Locker") ? "locker" : "container";
+            return name.Contains("Locker", StringComparison.Ordinal) ? "locker" : "container";
         }
 
         /// <summary>

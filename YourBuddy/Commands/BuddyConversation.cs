@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NPC.Core;
 using NPC.Core.Interaction;
@@ -48,10 +49,11 @@ namespace YourBuddy
         public string Answer(string text)
         {
             string trimmed = text.Trim();
-            if (trimmed.Equals("resources", System.StringComparison.OrdinalIgnoreCase)) items.Reset();
-            else if (trimmed.Equals("items", System.StringComparison.OrdinalIgnoreCase)) resources.Reset();
+            bool isResources = trimmed.Equals("resources", StringComparison.OrdinalIgnoreCase);
+            if (isResources) items.Reset();
+            else if (trimmed.Equals("items", StringComparison.OrdinalIgnoreCase)) resources.Reset();
 
-            return (resources.Open || trimmed.Equals("resources", System.StringComparison.OrdinalIgnoreCase)
+            return (resources.Open || isResources
                        ? resources.Answer(text)
                        : items.Answer(text))
                    ?? BuddyDialogCommands.Run(buddy, text);

@@ -60,22 +60,15 @@ namespace YourBuddy
         /// The game's random events frequency (Harmless 0, Normal 1, Expert 2, a custom difficulty its slider),
         /// or the preset AnomalyDifficulty names.
         /// </summary>
-        internal static float Frequency
+        internal static float Frequency => YourBuddyPlugin.ConfigAnomalyDifficulty.Value switch
         {
-            get
-            {
-                switch (YourBuddyPlugin.ConfigAnomalyDifficulty.Value)
-                {
-                    case AnomalyLevel.Harmless: return 0f;
-                    case AnomalyLevel.Normal: return 1f;
-                    case AnomalyLevel.Expert: return 2f;
-                }
-                SceneLoader loader = SceneLoader.Instance;
-                return loader != null && loader.GameData != null && loader.GameData.Settings != null
-                    ? loader.GameData.Settings.randomEventsFrequency
-                    : 1f;
-            }
-        }
+            AnomalyLevel.Harmless => 0f,
+            AnomalyLevel.Normal => 1f,
+            AnomalyLevel.Expert => 2f,
+            _ => SceneLoader.Instance is SceneLoader loader && loader != null && loader.GameData != null && loader.GameData.Settings != null
+                ? loader.GameData.Settings.randomEventsFrequency
+                : 1f,
+        };
 
         /// <summary>
         /// The game's event tier, 0-3. It rises with the story and drops to 0 for a quiet stretch.
@@ -145,17 +138,10 @@ namespace YourBuddy
         /// <summary>
         /// The worst severity allowed now, strange at the least. The line pools lean toward it.
         /// </summary>
-        internal static AnomalySeverity Ceiling
-        {
-            get
-            {
-                for (AnomalySeverity s = AnomalySeverity.Extreme; s > AnomalySeverity.Strange; s--)
-                {
-                    if (Allows(s)) return s;
-                }
-                return AnomalySeverity.Strange;
-            }
-        }
+        internal static AnomalySeverity Ceiling =>
+            Allows(AnomalySeverity.Extreme) ? AnomalySeverity.Extreme
+            : Allows(AnomalySeverity.Scary) ? AnomalySeverity.Scary
+            : AnomalySeverity.Strange;
 
         /// <summary>
         /// The chance a roll starts one, scaled by AnomalyFrequency.

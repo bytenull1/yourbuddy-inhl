@@ -1,5 +1,6 @@
 using NPC.Core.Navigation;
 using NPC.Core.World;
+using Space;
 using UnityEngine;
 
 namespace YourBuddy
@@ -34,7 +35,8 @@ namespace YourBuddy
         /// </summary>
         internal static Transform? Camera()
         {
-            PlayerController? controller = NpcPlayer.Pilot is { } pilot ? pilot.Controller : null;
+            Player? pilot = NpcPlayer.Pilot;
+            PlayerController? controller = pilot != null ? pilot.Controller : null;
             if (controller == null) return null;
 
             return controller.CameraAnimator != null ? controller.CameraAnimator.CachedTransform : controller.CachedTransform;

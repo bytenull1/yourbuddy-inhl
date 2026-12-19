@@ -371,9 +371,9 @@ namespace YourBuddy
         public int Next;
         public int Plans;
         public string? Failure;
-        private float parkedAt = -1f;
+        private float? parkedAt;
 
-        public bool Resuming => parkedAt >= 0f && Time.time - parkedAt <= ResumeSeconds;
+        public bool Resuming => parkedAt is { } at && Time.time - at <= ResumeSeconds;
 
         public void Start(List<TItem> collected)
         {
@@ -382,14 +382,14 @@ namespace YourBuddy
             Next = 0;
             Plans = 0;
             Failure = null;
-            parkedAt = -1f;
+            parkedAt = null;
         }
 
         public void Park() => parkedAt = Time.time;
 
         public void Stop()
         {
-            parkedAt = -1f;
+            parkedAt = null;
             Items.Clear();
         }
     }

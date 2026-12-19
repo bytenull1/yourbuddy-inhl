@@ -70,7 +70,7 @@ namespace YourBuddy
             foreach (EquipmentHolder holder in SceneSweeps.WithInactive<EquipmentHolder>())
             {
                 // Not a locker on a station you are not docked at. docs/eva.md
-                if (holder != null && holder.Item is Suit { Isolated: true } displayed &&
+                if (holder != null && holder.Item != null && holder.Item is Suit displayed && displayed.Isolated &&
                     !displayed.gameObject.activeSelf && Items.Loadable(holder) && !SuitBuffer.Contains(displayed))
                     SuitBuffer.Add(displayed);
             }
@@ -84,7 +84,7 @@ namespace YourBuddy
         {
             Player? pilot = NpcPlayer.Pilot;
             return pilot != null && pilot.EquipmentSystem != null && pilot.EquipmentSystem.SuitEquipped &&
-                pilot.EquipmentSystem.CachedSuitItem is { Isolated: true };
+                pilot.EquipmentSystem.CachedSuitItem != null && pilot.EquipmentSystem.CachedSuitItem.Isolated;
         }
 
         /// <summary>
@@ -234,7 +234,7 @@ namespace YourBuddy
             Player? pilot = NpcPlayer.Pilot;
             if (pilot == null) return;
 
-            if (GameInternals.EquipmentSystemAccess.GetSuitEquipEvent(pilot.EquipmentSystem) is { } equipEvent)
+            if (GameInternals.EquipmentSystemAccess.SuitEquipEvent(pilot.EquipmentSystem) is { } equipEvent)
             {
                 RuntimeManager.PlayOneShot(equipEvent, body.Transform.position);
             }
@@ -381,11 +381,10 @@ namespace YourBuddy
         private Airlock? PickAirlock()
         {
             Player? pilot = NpcPlayer.Pilot;
-            if (pilot != null && pilot.Controller != null &&
-                NpcDoors.ChamberAt(pilot.Controller.CachedTransform.position, withShip: true) is { } withPlayer &&
-                OpensOutside(withPlayer))
+            if (pilot != null && pilot.Controller != null)
             {
-                return withPlayer;
+                Airlock? withPlayer = NpcDoors.ChamberAt(pilot.Controller.CachedTransform.position, withShip: true);
+                if (withPlayer != null && OpensOutside(withPlayer)) return withPlayer;
             }
 
             Vector3 here = body.Transform.position;
@@ -504,7 +503,7 @@ namespace YourBuddy
             GameManager? gm = GameManager.Instance;
             if (gm == null || gm.PlayerShip == null) return "there is no ship";
 
-            ShipMovementManager? movement = gm.PlayerShip != null ? gm.PlayerShip.ShipMovementManager : null;
+            ShipMovementManager? movement = gm.PlayerShip.ShipMovementManager;
             return gm.IsStaticWorld && (movement == null || movement.TotalCurrentSteer == 0f)
                 ? null
                 : "the ship is moving, and the airlock stays locked";

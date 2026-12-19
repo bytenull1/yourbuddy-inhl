@@ -150,9 +150,9 @@ namespace YourBuddy
 
         void IErrandBody.Walk(ErrandLeg leg, NavPath? plan)
         {
-            if (plan.HasValue)
+            if (plan is { } path)
             {
-                StartRoute(plan.Value, leg.Node);
+                StartRoute(path, leg.Node);
             }
             else
             {

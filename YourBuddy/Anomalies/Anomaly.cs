@@ -121,7 +121,7 @@ namespace YourBuddy
 
         internal static AnomalyInfo Info(AnomalyKind kind) => All[(int)kind];
 
-        internal static bool Has(AnomalyKind? kind, AnomalyTraits trait) => kind.HasValue && Info(kind.Value).Has(trait);
+        internal static bool Has(AnomalyKind? kind, AnomalyTraits trait) => kind is { } value && Info(value).Has(trait);
 
         /// <summary>
         /// A kind by its name, case-insensitive, for buddy_anomaly.

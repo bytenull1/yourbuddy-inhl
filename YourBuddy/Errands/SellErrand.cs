@@ -192,17 +192,17 @@ namespace YourBuddy
 
             public static SellStationParts? Read(SellStation station)
             {
-                InstantItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
-                Gate? gate = GameInternals.SellStationAccess.GetGate(station);
-                Space.Button? button = GameInternals.SellStationAccess.GetSellButton(station);
+                InstantItemDetector? detector = GameInternals.SellStationAccess.ItemDetector(station);
+                Gate? gate = GameInternals.SellStationAccess.Gate(station);
+                Space.Button? button = GameInternals.SellStationAccess.SellButton(station);
                 if (detector == null || gate == null || button == null ||
-                    GameInternals.SellStationAccess.GetDetectionBoxes(detector) is not { Count: 1 } boxes) return null;
+                    detector.DetectionBoxes is not { Count: 1 } boxes) return null;
 
                 Vector3 forward = detector.transform.forward;
                 if (detector.transform.up.y < 0.9999f ||
                     Mathf.Max(Mathf.Abs(forward.x), Mathf.Abs(forward.z)) < 0.9999f) return null;
 
-                return new SellStationParts(station, detector, boxes[0], GameInternals.SellStationAccess.GetInstantDetector(station), gate, button);
+                return new SellStationParts(station, detector, boxes[0], GameInternals.SellStationAccess.InstantDetector(station), gate, button);
             }
         }
 
@@ -309,9 +309,9 @@ namespace YourBuddy
             /// </summary>
             public string? ChainedAfter;
             /// <summary>
-            /// Since when it waits for the gate to open or the player to step out; below zero when not waiting.
+            /// Since when it waits for the gate to open or the player to step out; null when not waiting.
             /// </summary>
-            public float WaitingSince = -1f;
+            public float? WaitingSince;
             /// <summary>
             /// Where the held box is going in the item zone; it is let go only once there.
             /// </summary>
@@ -859,16 +859,16 @@ namespace YourBuddy
         {
             if (waitingFor == null)
             {
-                task.WaitingSince = -1f;
+                task.WaitingSince = null;
                 return true;
             }
-            if (task.WaitingSince < 0f)
+            if (task.WaitingSince is not { } since)
             {
                 task.WaitingSince = Time.time;
                 YourBuddyPlugin.Log.LogInfo($"[ai] Waiting at the sell station for {waitingFor}");
                 return false;
             }
-            if (Time.time - task.WaitingSince > SellWaitSeconds)
+            if (Time.time - since > SellWaitSeconds)
             {
                 string left = task.Leg == SellLeg.Load ? "" : " - the trash box stays loaded";
                 End(task, $"gave up waiting {SellWaitSeconds:0}s for {waitingFor}{left}", SellRetrySeconds);
@@ -907,8 +907,10 @@ namespace YourBuddy
                 return;
             }
             // Reseat each box the live sale scan misses at most once.
-            while (BoxUnlisted(run) is { } unlisted)
+            while (true)
             {
+                Grabbable? unlisted = BoxUnlisted(run);
+                if (unlisted == null) break;
                 if (run.Reseated.Add(unlisted))
                 {
                     YourBuddyPlugin.Log.LogInfo("[ai] The sell station has not noticed a trash box in it - loading it again");

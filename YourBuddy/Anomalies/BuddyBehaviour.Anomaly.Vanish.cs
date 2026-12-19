@@ -83,7 +83,8 @@ namespace YourBuddy
         private static Vector3? SpotBehind(Transform you)
         {
             Transform? cam = PlayerView.Camera();
-            if (cam == null || NpcPlayer.Controller is not { } controller) return null;
+            CharacterController? controller = NpcPlayer.Controller;
+            if (cam == null || controller == null) return null;
 
             Vector3 back = -cam.forward;
             back.y = 0f;

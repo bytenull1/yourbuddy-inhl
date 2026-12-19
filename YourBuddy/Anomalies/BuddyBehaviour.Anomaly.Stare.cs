@@ -1,8 +1,10 @@
+using System;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
 using NPC.Core.World;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -40,7 +42,7 @@ namespace YourBuddy
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
 
                 // The pane itself. Every window block of ship and station has a child 'Glass'.
-                if (!renderer.name.StartsWith("Glass", System.StringComparison.Ordinal)) continue;
+                if (!renderer.name.StartsWith("Glass", StringComparison.Ordinal)) continue;
 
                 float d = Vector3.Distance(renderer.bounds.center, here);
                 if (d > StareSearchRadius || d >= bestDist) continue;
@@ -173,7 +175,8 @@ namespace YourBuddy
             if (collider == null) return false;
 
             Transform t = collider.transform;
-            if (NpcPlayer.Controller is { } you && t.IsChildOf(you.transform)) return false;
+            CharacterController? you = NpcPlayer.Controller;
+            if (you != null && t.IsChildOf(you.transform)) return false;
 
             return t.GetComponentInParent<NpcAgent>() == null && t.GetComponentInParent<Grabbable>() == null;
         }

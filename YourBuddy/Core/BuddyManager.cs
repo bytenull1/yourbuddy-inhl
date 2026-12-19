@@ -271,7 +271,10 @@ namespace YourBuddy
                     buddy.Agent.SetOutside(true, "it was outside when the game was saved");
                 }
             }
-            if (data.KnownPinCodes != null) foreach (int code in data.KnownPinCodes) NpcDoors.LearnCode(code);
+            if (data.KnownPinCodes != null)
+            {
+                foreach (int code in data.KnownPinCodes) NpcDoors.LearnCode(code);
+            }
         }
 
         private static Vector3 RestorePosition(BuddyState data)

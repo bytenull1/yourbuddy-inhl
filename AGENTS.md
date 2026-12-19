@@ -68,9 +68,11 @@ give the answer and the evidence it rests on.
 - Use braces for nested control flow and for all branches when any branch in the chain uses braces.
   A single simple guard such as `if (x) return;` can fit on one line within 120 columns.
 - Reuse preallocated buffers and use NonAlloc overloads for repeated physics queries.
-- For null-forgiving operators, document the guard the compiler cannot see. Use `== null` for
-  Unity objects so destroyed objects are handled correctly. `?.`, `??`, and `is null` bypass
-  Unity's null check.
+- For null-forgiving operators, document the guard the compiler cannot see. On `UnityEngine.Object`
+  subclasses (`MonoBehaviour`, `Component`, `GameObject`, `Transform`, `Texture`, `Material`, etc.),
+  NEVER use `is null`, `is not null`, `is { }`, `is not { }`, property patterns (`is T { ... }`),
+  `?.`, or `??`; always use `== null` / `!= null` so destroyed objects are handled correctly.
+  `Microsoft.Unity.Analyzers` `UNT0029` only flags `is null`/`is not null`, not `{ }` property patterns.
   Resolve nullable warnings by establishing the actual guard or fallback.
 - Keep one-off tools local. Commit tools contributors will run again.
 - Prefer direct calls against the build-only publicized game assembly and typed HarmonyX injection.
@@ -102,6 +104,8 @@ the user requests it. Limit the run to the relevant harnesses unless broader res
 - Pick the affected [check harnesses](CONTRIBUTING.md#check-harnesses) and run
   `dotnet test tools/<Name>/<Name>.csproj -c Release`. Doccheck also verifies reference constants.
 - After a game update, run NPC.Core's [GameCompat check](CONTRIBUTING.md#check-harnesses).
+- Never run `dotnet format` or other formatting/lint tools on `decompiled/` or `assetripper/`.
+  Pass `--exclude decompiled assetripper` when running `dotnet format whitespace . --folder`.
 
 Agents may launch or operate the game only on explicit user request.
 Follow the [development setup](CONTRIBUTING.md#setting-up) for an authorized run.

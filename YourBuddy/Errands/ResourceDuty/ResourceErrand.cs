@@ -43,7 +43,7 @@ namespace YourBuddy
         // One reach plan a frame (docs/behaviour.md §3): set when this frame's plan is spent.
         private bool planLater;
         private bool cellStoragePending;
-        private float parkedAt = -1f;
+        private float? parkedAt;
         private readonly List<ReachMemo> reachMemo = [];
 
         private readonly bool[] needed = new bool[ResourceKinds.Count];
@@ -74,7 +74,7 @@ namespace YourBuddy
         private bool NeedsStorage => (restocking && !insertAfter) || puttingAway;
         private int stockGoal;
         private int purchasesMade;
-        private int purchaseFrame = -1;
+        private int? purchaseFrame;
         private int purchasePrice;
         private int cheapestOverLimit;
         private float ejectedAt = -10f;
@@ -104,7 +104,7 @@ namespace YourBuddy
         /// <summary>
         /// TryStart spent this frame's plan and goes on at the decider's next slow tick.
         /// </summary>
-        public override bool Resuming => parkedAt >= 0f && Time.time - parkedAt <= ResumeSeconds;
+        public override bool Resuming => parkedAt is { } at && Time.time - at <= ResumeSeconds;
 
         public override string Describe()
         {
@@ -229,7 +229,7 @@ namespace YourBuddy
         private bool TryStartDuty()
         {
             planLater = false;
-            parkedAt = -1f;
+            parkedAt = null;
             if (awaitingSafeDrop != null && Body.Hands.Item == awaitingSafeDrop)
             {
                 PutDownSafely();
@@ -372,7 +372,7 @@ namespace YourBuddy
             return count;
         }
 
-        private bool FindCell()
+        internal bool FindCell()
         {
             cellStoragePending = false;
             if (planLater) return false;
@@ -402,9 +402,18 @@ namespace YourBuddy
             }
             // Use partially spent cells first, preserving full cells when possible.
             candidates.Sort(candidateOrder ??= CompareCells);
-            if (NeedsStorage && Storage.PendingProspective is { } pending)
+            Grabbable? pending = Storage.PendingProspective;
+            if (NeedsStorage && pending != null)
             {
-                int index = candidates.FindIndex(candidate => candidate.GetComponent<Grabbable>() == pending);
+                int index = -1;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    if (candidates[i].GetComponent<Grabbable>() == pending)
+                    {
+                        index = i;
+                        break;
+                    }
+                }
                 if (index > 0)
                 {
                     ResourceContainer first = candidates[index];
@@ -608,12 +617,12 @@ namespace YourBuddy
             finally
             {
                 cell = null;
-                if (purchaseFrame >= 0)
+                if (purchaseFrame.HasValue)
                 {
                     ResourceDuty.Settings.Buying = false;
                     ResourceDuty.Report("Buying off: check the interrupted purchase.", "purchase");
                 }
-                purchaseFrame = -1;
+                purchaseFrame = null;
                 beforePurchase.Clear();
                 startedLoading = false;
                 puttingAway = false;
@@ -688,7 +697,7 @@ namespace YourBuddy
                 return Vector3.zero;
             }
             if (!Body.StepIntoReach(leg, out Vector3 move, out wantMove)) return move;
-            if (leg.Stage == Phase.Buy) return purchaseFrame >= 0 ? VerifyPurchase() : Buy(leg);
+            if (leg.Stage == Phase.Buy) return purchaseFrame.HasValue ? VerifyPurchase() : Buy(leg);
             // The guard above establishes the cell for both remaining phases.
             Grabbable item = cell!.GetComponent<Grabbable>();
             if (leg.Stage == Phase.Fetch)
@@ -877,8 +886,8 @@ namespace YourBuddy
 
         private Vector3 VerifyPurchase()
         {
-            if (Time.frameCount <= purchaseFrame) return Vector3.zero;
-            purchaseFrame = -1;
+            if (purchaseFrame is { } frame && Time.frameCount <= frame) return Vector3.zero;
+            purchaseFrame = null;
             ResourceContainer? bought = null;
             int count = 0;
             foreach (ResourceContainer candidate in SceneScan.ThisFrame<ResourceContainer>())
@@ -935,7 +944,13 @@ namespace YourBuddy
             internal Vector3 FloorPoint;
             // The shop's front, flat: a purchase is made from in front of it.
             internal Vector3 Front;
-            public override string Name => Stage == Phase.Buy ? "resource shop" : Stage == Phase.Fetch ? "resource cell" : Stage == Phase.Deliver ? "ship storage" : "ship loader";
+            public override string Name => Stage switch
+            {
+                Phase.Buy => "resource shop",
+                Phase.Fetch => "resource cell",
+                Phase.Deliver => "ship storage",
+                _ => "ship loader",
+            };
             public override float ReachBelow => LegReachBelow;
             public override bool StandAllowed(Vector3 point) =>
                 base.StandAllowed(point) && (Stage is not (Phase.Insert or Phase.Clear) || job.InLoaderRoom(point, TargetPoint)) &&
@@ -947,7 +962,7 @@ namespace YourBuddy
                 float along = Vector3.Dot(off, Front);
                 return along > 0f && along * along >= ShopFrontCos * ShopFrontCos * off.sqrMagnitude * Front.sqrMagnitude;
             }
-            public override bool Waits => Stage == Phase.Search || Stage == Phase.Settle || InsertUntil > 0 || job.startedLoading || job.purchaseFrame >= 0;
+            public override bool Waits => Stage is Phase.Search or Phase.Settle || InsertUntil > 0 || job.startedLoading || job.purchaseFrame.HasValue;
             public override Vector3 Approach(out bool wantMove) => job.Approach(this, out wantMove);
             public override string Describe() =>
                 (Stage == Phase.Clear ? "clearing the loader for " : job.puttingAway ? "putting away " : job.restocking ? "restocking " : "refilling ") + job.Label;

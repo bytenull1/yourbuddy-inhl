@@ -1,9 +1,12 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using FMOD.Studio;
 using FMODUnity;
 using NPC.Core;
 using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -292,9 +295,11 @@ namespace YourBuddy
             if (sound.isValid()) sound.stop(FMOD.Studio.STOP_MODE.IMMEDIATE);
         }
 
+        private static readonly int CategoryCount = Enum.GetValues(typeof(ScareSound)).Length;
+
         private static void Gather()
         {
-            bool complete = Found.Count == System.Enum.GetValues(typeof(ScareSound)).Length;
+            bool complete = Found.Count == CategoryCount;
             if (_gathered && (complete || Time.time - _gatheredAt < RegatherSeconds)) return;
 
             _gathered = true;
@@ -305,14 +310,14 @@ namespace YourBuddy
             AssistanceBot? bot = Object.FindAnyObjectByType<AssistanceBot>(FindObjectsInactive.Include);
             Breathless? breathless = GameManager.Instance != null ? GameManager.Instance.Breathless : null;
 
-            Add(ScareSound.Voice, GameInternals.ScareSoundAccess.GetTalk(bot));
+            Add(ScareSound.Voice, GameInternals.ScareSoundAccess.Talk(bot));
             foreach (string clip in ModSounds.Named("odd_")) Add(ScareSound.Odd, new Source(default, clip));
             foreach (string clip in ModSounds.Named("gore_")) Add(ScareSound.Gore, new Source(default, clip));
             foreach (string clip in ModSounds.Named("slime")) Add(ScareSound.Slime, new Source(default, clip));
-            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.GetRandom(Object.FindAnyObjectByType<RandomSound>(FindObjectsInactive.Include)));
-            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.GetBackground(Object.FindAnyObjectByType<BackgroundSound>(FindObjectsInactive.Include)));
-            Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.GetScreech(breathless));
-            Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.GetScream(Object.FindAnyObjectByType<UnsealScream>(FindObjectsInactive.Include)));
+            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.Random(Object.FindAnyObjectByType<RandomSound>(FindObjectsInactive.Include)));
+            Add(ScareSound.Creature, GameInternals.ScareSoundAccess.Background(Object.FindAnyObjectByType<BackgroundSound>(FindObjectsInactive.Include)));
+            Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.Screech(breathless));
+            Add(ScareSound.Shriek, GameInternals.ScareSoundAccess.Scream(Object.FindAnyObjectByType<UnsealScream>(FindObjectsInactive.Include)));
 
             if (NpcLog.Level < 2) return;
 

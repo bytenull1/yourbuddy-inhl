@@ -223,29 +223,23 @@ namespace YourBuddy
             get
             {
                 bool free = hideState == HideState.None && !anomalyWalking;
-                switch (mode)
+                return mode switch
                 {
-                    case BuddyMode.Follow:
-                        return new NpcActivity(NpcRecovery.Pursuit, true, free, true);
-                    case BuddyMode.Wander:
-                        return new NpcActivity(NpcRecovery.DropPlanAndPause, true, free, true);
-                    case BuddyMode.Route:
-                        // A mid-route buddy clears a doorway on its own; a leg whose work is to
-                        // wait is not a stall.
-                        return new NpcActivity(NpcRecovery.SkipWaypoint, reachTask is not { Waits: true }, false, false);
-                    case BuddyMode.Flee:
-                        // The run to the player is Follow's own planning, so it gets Follow's recovery.
-                        NpcRecovery recovery = fleePhase switch
-                        {
-                            FleePhase.Retreat => NpcRecovery.EndWalk,
-                            FleePhase.ToPlayer => NpcRecovery.Pursuit,
-                            _ => NpcRecovery.None
-                        };
-                        return new NpcActivity(recovery, true, false, true);
-                    default:
-                        // Stay and Dead wait on purpose, so nothing is recovered.
-                        return new NpcActivity(NpcRecovery.None, false, false, true);
-                }
+                    BuddyMode.Follow => new NpcActivity(NpcRecovery.Pursuit, true, free, true),
+                    BuddyMode.Wander => new NpcActivity(NpcRecovery.DropPlanAndPause, true, free, true),
+                    // A mid-route buddy clears a doorway on its own; a leg whose work is to
+                    // wait is not a stall.
+                    BuddyMode.Route => new NpcActivity(NpcRecovery.SkipWaypoint, reachTask is not { Waits: true }, false, false),
+                    // The run to the player is Follow's own planning, so it gets Follow's recovery.
+                    BuddyMode.Flee => new NpcActivity(fleePhase switch
+                    {
+                        FleePhase.Retreat => NpcRecovery.EndWalk,
+                        FleePhase.ToPlayer => NpcRecovery.Pursuit,
+                        _ => NpcRecovery.None,
+                    }, true, false, true),
+                    // Stay and Dead wait on purpose, so nothing is recovered.
+                    _ => new NpcActivity(NpcRecovery.None, false, false, true),
+                };
             }
         }
 
@@ -422,10 +416,7 @@ namespace YourBuddy
                    (agent.CurrentOwner != null ? ", on " + agent.CurrentOwner : "") + away;
         }
 
-        private void OnDestroy()
-        {
-            BuddyManager.Unregister(this);
-        }
+        private void OnDestroy() => BuddyManager.Unregister(this);
     }
 
 }

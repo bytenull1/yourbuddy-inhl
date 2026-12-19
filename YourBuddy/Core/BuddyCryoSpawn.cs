@@ -19,7 +19,7 @@ namespace YourBuddy
         private const float LoadWaitSeconds = 20f;
 
         private static bool _armed;
-        private static float _armedAt = -1f;
+        private static float? _armedAt;
         private static bool _waitLogged;
         private static bool _displaysSwept;
         private static string? _pendingReopen;
@@ -53,7 +53,7 @@ namespace YourBuddy
             _pendingReopen = null;
             _openedCapsule = null;
             _openedIn = null;
-            _armedAt = -1f;
+            _armedAt = null;
             _waitLogged = false;
             _displaysSwept = false;
             ClearSleep();
@@ -152,8 +152,8 @@ namespace YourBuddy
                 YourBuddyPlugin.Log.LogInfo("[mgr] A buddy already exists - no cryo wake-up");
                 return;
             }
-            if (_armedAt < 0f) _armedAt = Time.time;
-            bool waitedOut = Time.time - _armedAt >= LoadWaitSeconds;
+            _armedAt ??= Time.time;
+            bool waitedOut = Time.time - _armedAt.Value >= LoadWaitSeconds;
 
             CryoPod? pod = NearestPod(player.transform.position);
             string? reason = "no cryo pod in this scene";
@@ -394,7 +394,7 @@ namespace YourBuddy
         // Where the pod's door stands, in the pod's frame, with the door itself at rest.
         private static Vector3? ShutDoorOffset(CryoPod pod)
         {
-            Transform? podDoor = GameInternals.CryoPodAnimatorAccess.GetDoor(pod.GetComponent<CryoPodAnimator>());
+            Transform? podDoor = GameInternals.CryoPodAnimatorAccess.Door(pod.GetComponent<CryoPodAnimator>());
             return podDoor != null && podDoor.parent != null ? pod.transform.InverseTransformPoint(podDoor.parent.position) : null;
         }
 
@@ -411,7 +411,7 @@ namespace YourBuddy
         {
             List<PropCapsule> found = [];
             Transform parent = pod.transform.parent;
-            Transform? podDoor = GameInternals.CryoPodAnimatorAccess.GetDoor(pod.GetComponent<CryoPodAnimator>());
+            Transform? podDoor = GameInternals.CryoPodAnimatorAccess.Door(pod.GetComponent<CryoPodAnimator>());
             if (parent == null || podDoor == null || podDoor == pod.transform || !podDoor.IsChildOf(pod.transform)) return found;
 
             string doorPath = podDoor.name;
@@ -438,21 +438,15 @@ namespace YourBuddy
     /// </summary>
     internal readonly record struct DoorMotion(AnimationCurve? Curve, float Speed, float SlideRange, float OpenRange, EventReference? OpenEvent)
     {
-        // CryoPodAnimator's serialized values in level1, for when reflection misses.
+        // CryoPodAnimator's serialized defaults in level1.
         private const float DefaultSpeed = 0.8f;
         private const float DefaultSlideRange = 0.061f;
         private const float DefaultOpenRange = 1.08f;
 
-        internal static DoorMotion Of(CryoPod? pod)
-        {
-            CryoPodAnimator? animator = pod != null ? pod.GetComponent<CryoPodAnimator>() : null;
-            return new DoorMotion(
-                GameInternals.CryoPodAnimatorAccess.GetCurve(animator),
-                GameInternals.CryoPodAnimatorAccess.GetSpeed(animator) ?? DefaultSpeed,
-                GameInternals.CryoPodAnimatorAccess.GetSlideRange(animator) ?? DefaultSlideRange,
-                GameInternals.CryoPodAnimatorAccess.GetOpenRange(animator) ?? DefaultOpenRange,
-                GameInternals.CryoPodAnimatorAccess.GetOpenEvent(animator));
-        }
+        internal static DoorMotion Of(CryoPod? pod) =>
+            GameInternals.CryoPodAnimatorAccess.Motion(
+                pod != null ? pod.GetComponent<CryoPodAnimator>() : null,
+                DefaultSpeed, DefaultSlideRange, DefaultOpenRange);
     }
 
     /// <summary>

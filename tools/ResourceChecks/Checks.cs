@@ -35,7 +35,7 @@ public sealed class Checks(ITestOutputHelper output)
         Check(!ResourceDuty.Enabled && !ResourceDuty.Settings.Buying && ResourceDuty.Settings.Budget == 0, "new game resets policy");
         ResourceDuty.Load(null);
         Check(!ResourceDuty.Enabled, "save without sidecar defaults off");
-        ResourceDuty.Load(JsonConvert.DeserializeObject<ResourceDutySettings>("{\"Oxygen\":null,\"Budget\":-5}"));
+        ResourceDuty.Load(JsonConvert.DeserializeObject<ResourceDutySettings>("""{"Oxygen":null,"Budget":-5}"""));
         Check(!ResourceDuty.Settings.Oxygen.Enabled && ResourceDuty.Settings.Budget == 0, "malformed save normalized");
         for (int i = 0; i < 3; i++)
         {
@@ -104,7 +104,7 @@ public sealed class Checks(ITestOutputHelper output)
         ResourceDuty.Load(new ResourceDutySettings());
         Check(ticking.Cancelled && ResourceDuty.Owner == null && ResourceDuty.Status.StartsWith("Waiting", StringComparison.Ordinal),
             "loading a save ends the run and resets the status");
-        ResourceDuty.Load(JsonConvert.DeserializeObject<ResourceDutySettings>("{\"Fuel\":{\"Enabled\":true},\"Energy\":{\"Enabled\":true}}"));
+        ResourceDuty.Load(JsonConvert.DeserializeObject<ResourceDutySettings>("""{"Fuel":{"Enabled":true},"Energy":{"Enabled":true}}"""));
         Check(ResourceDuty.Settings.Fuel.Enabled && ResourceDuty.Settings.Energy.Enabled, "normalizing keeps saved fuel and energy rules");
 
         // The duties are on with any one rule enabled, and off while paused.

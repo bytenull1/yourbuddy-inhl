@@ -8,8 +8,7 @@ namespace YourBuddy
         {
             if (args.Length != 1) return Usage;
 
-            int kind = ResourceKinds.Of(args[0]);
-            if (kind < 0) return Usage;
+            if (!ResourceKinds.TryParse(args[0], out int kind)) return Usage;
 
             string resource = ResourceKinds.Label(kind);
             SpaceShip? ship = GameManager.Instance != null ? GameManager.Instance.PlayerShip : null;

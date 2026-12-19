@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
@@ -327,21 +328,14 @@ namespace YourBuddy
         /// <summary>
         /// Hysteresis on both thresholds, or the state chatters at the boundary.
         /// </summary>
-        private FearState NextFearState(bool panic)
-        {
-            if (panic || stress >= FearScaredEnter) return FearState.Scared;
-
-            switch (fearState)
+        private FearState NextFearState(bool panic) => panic || stress >= FearScaredEnter
+            ? FearState.Scared
+            : fearState switch
             {
-                case FearState.Scared when stress >= FearAlertEnter:
-                    return FearState.Scared;
-                case FearState.Scared:
-                case FearState.Alert:
-                    return stress < FearAlertExit ? FearState.Calm : FearState.Alert;
-                default:
-                    return stress >= FearAlertEnter ? FearState.Alert : FearState.Calm;
-            }
-        }
+                FearState.Scared when stress >= FearAlertEnter => FearState.Scared,
+                FearState.Scared or FearState.Alert => stress < FearAlertExit ? FearState.Calm : FearState.Alert,
+                _ => stress >= FearAlertEnter ? FearState.Alert : FearState.Calm,
+            };
 
         private void SetFearState(FearState next, bool panic, bool seen)
         {
@@ -383,7 +377,7 @@ namespace YourBuddy
         {
             Vector3 eye = agent.GroundPos(FearEyeHeight);
             Transform body = breathless.transform;
-            Transform? point = GameInternals.BreathlessControllerAccess.GetRaycastPoint(breathless.Controller);
+            Transform? point = GameInternals.BreathlessControllerAccess.RaycastPoint(breathless.Controller);
             Gate? shut = null;
             if (point != null && NavProbe.CanSee(eye, point.position, body, out shut)) return true;
 
@@ -448,15 +442,20 @@ namespace YourBuddy
         /// </summary>
         private string DescribeFear()
         {
-            string text = fearState + ", stress " + stress.ToString("0.0", CultureInfo.CurrentCulture) + "/" + FearStressCap.ToString("0", CultureInfo.CurrentCulture);
-            if (monsterInSight) text += ", in sight " + monsterDist.ToString("0.0", CultureInfo.CurrentCulture) + "m";
-            else if (monsterBehind) text += ", behind it " + monsterDist.ToString("0.0", CultureInfo.CurrentCulture) + "m";
+            StringBuilder text = new();
+            text.Append(fearState)
+                .Append(", stress ")
+                .Append(stress.ToString("0.0", CultureInfo.CurrentCulture))
+                .Append('/')
+                .Append(FearStressCap.ToString("0", CultureInfo.CurrentCulture));
+            if (monsterInSight) text.Append(", in sight ").Append(monsterDist.ToString("0.0", CultureInfo.CurrentCulture)).Append('m');
+            else if (monsterBehind) text.Append(", behind it ").Append(monsterDist.ToString("0.0", CultureInfo.CurrentCulture)).Append('m');
 
-            if (mode == BuddyMode.Flee) text += " [" + fleePhase + "]";
-            if (fearStalemate) text += ", stalemate";
-            if (Hiding) text += ", " + DescribeHide();
+            if (mode == BuddyMode.Flee) text.Append(" [").Append(fleePhase).Append(']');
+            if (fearStalemate) text.Append(", stalemate");
+            if (Hiding) text.Append(", ").Append(DescribeHide());
 
-            return text;
+            return text.ToString();
         }
 
         // Alert, holding back

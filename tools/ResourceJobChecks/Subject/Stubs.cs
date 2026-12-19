@@ -22,7 +22,13 @@ namespace UnityEngine
         public bool TryGetComponent<T>(out T value) { value = GetComponent<T>(); return value is not null; }
         public EntityId GetEntityId() => new(GetHashCode());
         public List<Component> Children = [];
-        public void GetComponentsInChildren<T>(bool inactive, List<T> into) { foreach (Component c in Children) if (c is T t) into.Add(t); }
+        public void GetComponentsInChildren<T>(bool inactive, List<T> into)
+        {
+            foreach (Component c in Children)
+            {
+                if (c is T t) into.Add(t);
+            }
+        }
     }
     public class Transform : Component
     {
@@ -178,7 +184,13 @@ namespace YourBuddy
         public bool TakenByAnother(Transform t) => false;
         // Rooms whose content LoadRoomOf switches on.
         public List<Room> Rooms = [];
-        public void LoadRoomOf(Transform t) { foreach (Room room in Rooms) if (room.ContentParent == t) room.ContentEnabled = true; }
+        public void LoadRoomOf(Transform t)
+        {
+            foreach (Room room in Rooms)
+            {
+                if (room.ContentParent == t) room.ContentEnabled = true;
+            }
+        }
         public void StandFacing(Vector3 p) { }
         public bool Near = true;
         // Per leg, when set: in reach, the plan's failure, and its route.

@@ -187,7 +187,7 @@ namespace YourBuddy
         {
             if (Dead(buddy) is { } dead) return dead;
 
-            if (kindName.Equals("end", System.StringComparison.OrdinalIgnoreCase))
+            if (kindName.Equals("end", StringComparison.OrdinalIgnoreCase))
             {
                 if (!buddy.AnomalyRunning) return buddy.Name + " is not acting anything out";
 
@@ -267,8 +267,8 @@ namespace YourBuddy
                        (s.Paused ? "; paused - change a setting to resume" : "");
             }
 
-            string what = args[0].ToLowerInvariant();
-            if (what == "limit")
+            string what = args[0];
+            if (what.Equals("limit", StringComparison.OrdinalIgnoreCase))
             {
                 if (args.Length < 2 || !int.TryParse(args[1], out int budget) || budget < 0) return ResourcesUsage;
 
@@ -276,16 +276,14 @@ namespace YourBuddy
                 s.Paused = false;
                 return $"Spending limit: {s.Budget}.";
             }
-            if (what == "buying")
+            if (what.Equals("buying", StringComparison.OrdinalIgnoreCase))
             {
                 s.Buying = NpcConsole.Toggle(args, 1, s.Buying);
                 s.Paused = false;
                 return s.Buying ? "Buying allowed within the limit." : "Buying off.";
             }
-            for (int kind = 0; kind < ResourceKinds.Count; kind++)
+            if (ResourceKinds.TryParse(what, out int kind))
             {
-                if (what != ResourceKinds.Label(kind)) continue;
-
                 ResourceRule rule = s.Rule(kind);
                 rule.Enabled = NpcConsole.Toggle(args, 1, rule.Enabled);
                 s.Paused = false;

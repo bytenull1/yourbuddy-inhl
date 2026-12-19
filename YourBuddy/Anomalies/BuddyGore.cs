@@ -59,9 +59,17 @@ namespace YourBuddy
                 {
                     if (material == null) continue;
 
-                    if (material.HasProperty(BaseMap) && material.GetTexture(BaseMap) is { } baseMap) return baseMap;
+                    if (material.HasProperty(BaseMap))
+                    {
+                        Texture baseMap = material.GetTexture(BaseMap);
+                        if (baseMap != null) return baseMap;
+                    }
 
-                    if (material.HasProperty(MainTex) && material.GetTexture(MainTex) is { } mainTex) return mainTex;
+                    if (material.HasProperty(MainTex))
+                    {
+                        Texture mainTex = material.GetTexture(MainTex);
+                        if (mainTex != null) return mainTex;
+                    }
                 }
             }
             return null;
@@ -214,18 +222,16 @@ namespace YourBuddy
             if (Overlays.TryGetValue(name, out Texture2D? loaded)) return loaded;
 
             Texture2D? texture = null;
-            using (System.IO.Stream? stream = typeof(BuddyGore).Assembly.GetManifestResourceStream("YourBuddy.Resources." + name))
+            using System.IO.Stream? stream = typeof(BuddyGore).Assembly.GetManifestResourceStream("YourBuddy.Resources." + name);
+            if (stream != null)
             {
-                if (stream != null)
+                using System.IO.MemoryStream bytes = new();
+                stream.CopyTo(bytes);
+                texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!ImageConversion.LoadImage(texture, bytes.ToArray()))
                 {
-                    using System.IO.MemoryStream bytes = new();
-                    stream.CopyTo(bytes);
-                    texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    if (!ImageConversion.LoadImage(texture, bytes.ToArray()))
-                    {
-                        Object.Destroy(texture);
-                        texture = null;
-                    }
+                    Object.Destroy(texture);
+                    texture = null;
                 }
             }
             if (texture == null) YourBuddyPlugin.Log.LogWarning($"[anomaly] The overlay {name} is not in the dll or is not a PNG - that flicker is off");

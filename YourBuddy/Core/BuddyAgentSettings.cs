@@ -15,14 +15,14 @@ namespace YourBuddy
         public override bool DebugVisuals => YourBuddyPlugin.ConfigDebugVisuals.Value;
 
         // A suited buddy breathes its own air and may route through Outdoor nodes. docs/eva.md
-        public override bool Suited => buddy is { } b && b.SuitSuited;
+        public override bool Suited => buddy != null && buddy.SuitSuited;
         public override bool MayGoOutside => Suited;
 
         // The worn suit slows it and stops its jumps, as it does the player (PlayerController). docs/eva.md
-        public override float SpeedFactor => buddy is { } b ? b.SuitSpeedFactor : 1f;
+        public override float SpeedFactor => buddy != null ? buddy.SuitSpeedFactor : 1f;
         public override bool CanJump => !Suited;
 
         // A vanished buddy is off the scanner too. docs/anomalies.md#vanish
-        public override bool ShowOnLifecare => buddy is not { Vanished: true };
+        public override bool ShowOnLifecare => buddy == null || !buddy.Vanished;
     }
 }

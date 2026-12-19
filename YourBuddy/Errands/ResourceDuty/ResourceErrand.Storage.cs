@@ -100,7 +100,7 @@ namespace YourBuddy
                     Room? room = floor.collider.GetComponentInParent<Room>();
                     if (room != null) job.Body.LoadRoomOf(room.ContentParent);
                     Vector3 point = floor.point + Vector3.up * (want.y + .03f);
-                    if (Rejected.Exists(p => (p - point).sqrMagnitude < RejectedStorageSqr)) continue;
+                    if (IsRejected(point)) continue;
                     Transform? carried = hands.Item != null ? hands.Item.transform : prospective != null ? prospective.transform : null;
                     if (!ResourceStorage.Clear(point, want, carried))
                     {
@@ -167,6 +167,15 @@ namespace YourBuddy
                 return StorageResult.None;
             }
 
+            private bool IsRejected(Vector3 point)
+            {
+                foreach (Vector3 rejected in Rejected)
+                {
+                    if ((rejected - point).sqrMagnitude < RejectedStorageSqr) return true;
+                }
+                return false;
+            }
+
             // The route's switched-off rooms are loaded first, so their furniture is in the checks; then the
             // spot is checked and planned again. None after dropping it.
             private StorageResult WalkToBest(Vector3 want)
@@ -174,7 +183,7 @@ namespace YourBuddy
                 // Only called with a chosen spot.
                 Leg leg = best!;
                 NavPath? route = bestRoute;
-                if (route.HasValue && LoadRouteRooms(route.Value, leg.TargetPoint)) stage = Stage.Recheck;
+                if (route is { } path && LoadRouteRooms(path, leg.TargetPoint)) stage = Stage.Recheck;
                 if (stage == Stage.Recheck)
                 {
                     if (!job.MayPlanNow) return StorageResult.Pending;

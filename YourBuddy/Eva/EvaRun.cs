@@ -363,11 +363,13 @@ namespace YourBuddy
             public override bool Waits => true;
             public override void Defer(float seconds) => run.Abort("no way into the airlock chamber");
 
+            private static bool IsOpen(Gate? gate) => gate != null && gate.Opened;
+
             /// <summary>
             /// The door into the chamber from this side, and the one the cycle opens.
             /// </summary>
-            private Gate? NearDoor => outward ? GameInternals.AirlockAccess.GetInnerDoor(airlock) : GameInternals.AirlockAccess.GetOuterDoor(airlock);
-            private Gate? FarDoor => outward ? GameInternals.AirlockAccess.GetOuterDoor(airlock) : GameInternals.AirlockAccess.GetInnerDoor(airlock);
+            private Gate? NearDoor => airlock == null ? null : outward ? airlock.InnerDoor : airlock.OuterDoor;
+            private Gate? FarDoor => airlock == null ? null : outward ? airlock.OuterDoor : airlock.InnerDoor;
             private string NearName => outward ? "inner" : "outer";
 
             public override Vector3 Approach(out bool wantMove)
@@ -381,7 +383,7 @@ namespace YourBuddy
 
                 bool beside = dist <= StraightEnterMaxDist;
                 // The way in is shut, and only the player's cycle opens it.
-                if (beside && NearDoor is not { Opened: true } && !InsideChamber())
+                if (beside && !IsOpen(NearDoor) && !InsideChamber())
                 {
                     Trace("waits by the airlock for its " + NearName + " door to open");
                     return Vector3.zero;
@@ -409,7 +411,7 @@ namespace YourBuddy
             /// </summary>
             private Vector3 Arrived()
             {
-                if (FarDoor is { Opened: true })
+                if (FarDoor != null && FarDoor.Opened)
                 {
                     run.Cross();
                     return Vector3.zero;
@@ -417,7 +419,7 @@ namespace YourBuddy
 
                 // Standing still is the job; say so now and then. docs/logging.md §4
                 Trace("waits in the airlock for you to cycle it (" + NearName + " door " +
-                      (NearDoor is { Opened: true } ? "open" : "shut") + ")");
+                      (IsOpen(NearDoor) ? "open" : "shut") + ")");
                 return Vector3.zero;
             }
 
@@ -432,7 +434,7 @@ namespace YourBuddy
                 arrived = dist < (arrived ? InChamberLeave : InChamberArrival);
                 if (arrived) return Arrived();
 
-                if (dist <= StraightEnterMaxDist && NearDoor is not { Opened: true } && !InsideChamber())
+                if (dist <= StraightEnterMaxDist && !IsOpen(NearDoor) && !InsideChamber())
                 {
                     Trace("waits by the airlock for its " + NearName + " door to open");
                     return Vector3.zero;
@@ -509,7 +511,8 @@ namespace YourBuddy
             {
                 wantMove = false;
 
-                if (FarDoor(airlock, outward) is not { Opened: true })
+                Gate? farDoor = FarDoor(airlock, outward);
+                if (farDoor == null || !farDoor.Opened)
                 {
                     run.CrossingBlocked();
                     return Vector3.zero;
@@ -541,7 +544,7 @@ namespace YourBuddy
             }
 
             private static Gate? FarDoor(Airlock airlock, bool outward) =>
-                outward ? GameInternals.AirlockAccess.GetOuterDoor(airlock) : GameInternals.AirlockAccess.GetInnerDoor(airlock);
+                airlock == null ? null : outward ? airlock.OuterDoor : airlock.InnerDoor;
 
             /// <summary>
             /// ClearDistance beyond the far door, along the line from the near door through it.

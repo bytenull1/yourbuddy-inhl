@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -5,6 +6,7 @@ using NPC.Core;
 using NPC.Core.World;
 using Space;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -19,7 +21,7 @@ namespace YourBuddy
         // What the buddy might want, and how much. docs/behaviour.md §3
         private enum Urge { None, Terminal, Suit, SuitFetch, Snack, Sell, Tidy, Play, Wander, Follow, Resources }
 
-        private static readonly int UrgeCount = System.Enum.GetValues(typeof(Urge)).Length;
+        private static readonly int UrgeCount = Enum.GetValues(typeof(Urge)).Length;
 
         /// <summary>
         /// What a collector last found for one urge, as a candidate count and the nearest distance.
@@ -186,12 +188,14 @@ namespace YourBuddy
         /// An errand that just failed counts nothing until its next scan, so a stale count does not pick it
         /// again for the rest of UrgeOpportunityTtl.
         /// </summary>
+        private static bool IsErrand(Urge urge) => Array.IndexOf(Errands, urge) >= 0;
+
         private void ForgetChance(Urge urge)
         {
-            if (System.Array.IndexOf(Errands, urge) >= 0) urgeChance[(int)urge] = new Chance(0, 0f);
+            if (IsErrand(urge)) urgeChance[(int)urge] = new Chance(0, 0f);
         }
 
-        private bool Parked(Urge urge) => System.Array.IndexOf(Errands, urge) >= 0 && ErrandOf(urge).Resuming;
+        private bool Parked(Urge urge) => IsErrand(urge) && ErrandOf(urge).Resuming;
 
         /// <summary>
         /// One of the best UrgePickTop, drawn with weight score^UrgeSharpness. This is where two identical

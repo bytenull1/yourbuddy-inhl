@@ -245,16 +245,7 @@ namespace YourBuddy
                             zone.center.z + (row - (rows - 1) * 0.5f) * (footprint.z + gap));
                         Bounds slot = new(centre, insetSize);
 
-                        bool overlaps = false;
-                        for (int i = 0; i < taken.Count; i++)
-                        {
-                            if (taken[i].Intersects(slot))
-                            {
-                                overlaps = true;
-                                break;
-                            }
-                        }
-                        if (overlaps) continue;
+                        if (Overlaps(slot)) continue;
 
                         float dx = centre.x - carrierPos.x;
                         float dz = centre.z - carrierPos.z;
@@ -268,10 +259,18 @@ namespace YourBuddy
                 }
             }
             return found;
+
+            bool Overlaps(Bounds candidate)
+            {
+                for (int i = 0; i < taken.Count; i++)
+                {
+                    if (taken[i].Intersects(candidate)) return true;
+                }
+                return false;
+            }
         }
 
         private static bool IsMarkedRock(string? name) =>
-            !string.IsNullOrEmpty(name) &&
-            name!.StartsWith("Marked", StringComparison.OrdinalIgnoreCase); // Guarded by IsNullOrEmpty above.
+            name is { Length: > 0 } && name.StartsWith("Marked", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
 using NPC.Core.World;
 using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -128,7 +131,8 @@ namespace YourBuddy
             }
             foreach (EntryDetector d in cryoDoorways)
             {
-                if (NpcDoors.DoorOf(d) is { Opened: true } open && PlayerView.Sees(open.transform.position + Vector3.up * 1.2f, null))
+                Gate? open = NpcDoors.DoorOf(d);
+                if (open != null && open.Opened && PlayerView.Sees(open.transform.position + Vector3.up * 1.2f, null))
                 {
                     return "you can see the cryo room's open door - look away or step out of sight of it";
                 }
@@ -149,7 +153,8 @@ namespace YourBuddy
             // Shut, so that you are the one to open it.
             foreach (EntryDetector d in cryoDoorways)
             {
-                if (NpcDoors.DoorOf(d) is not { Opened: true } shut) continue;
+                Gate? shut = NpcDoors.DoorOf(d);
+                if (shut == null || !shut.Opened) continue;
 
                 shut.Close();
                 NpcDoors.NoteClosedBy(shut, agent);
@@ -215,7 +220,8 @@ namespace YourBuddy
         private static Vector3? DoorwayView(EntryDetector doorway, Room cryo, Gate door)
         {
             Vector3 middle = door.transform.position;
-            foreach (Vector3 axis in new[] { door.transform.forward, -door.transform.forward, door.transform.right, -door.transform.right })
+            ReadOnlySpan<Vector3> axes = [door.transform.forward, -door.transform.forward, door.transform.right, -door.transform.right];
+            foreach (Vector3 axis in axes)
             {
                 Vector3 flat = new(axis.x, 0f, axis.z);
                 if (flat.sqrMagnitude < 0.01f) continue;
@@ -280,9 +286,11 @@ namespace YourBuddy
         /// The meat CaughtMeatAhead beyond its feet, or nearer, on bare floor it could walk to; at its feet if
         /// furniture fills both.
         /// </summary>
+        private static readonly float[] MeatAheadOffsets = [CaughtMeatAhead, CaughtMeatAhead * 0.6f];
+
         private static Vector3 MeatSpot(Vector3 feet, Vector3 away)
         {
-            foreach (float ahead in new[] { CaughtMeatAhead, CaughtMeatAhead * 0.6f })
+            foreach (float ahead in MeatAheadOffsets)
             {
                 if (FloorNear(feet + away * ahead, feet.y, out Vector3 at) && NavProbe.WalkLos(feet, at, 0.1f)) return at;
             }
@@ -318,7 +326,7 @@ namespace YourBuddy
             switch (anomalyStep)
             {
                 case 0:
-                    bool doorOpen = cryoDoorways.Exists(d => d != null && NpcDoors.DoorOf(d) is { Opened: true });
+                    bool doorOpen = cryoDoorways.Exists(d => d != null && NpcDoors.DoorOf(d) is Gate g && g != null && g.Opened);
                     if (doorOpen || anomalySeen || dist < CaughtNearDist)
                     {
                         anomalyStep = 1;

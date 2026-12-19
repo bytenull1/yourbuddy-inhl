@@ -65,8 +65,8 @@ namespace YourBuddy
         {
             if (!NpcAgent.IsPlayerInSpace(player)) return agent.Hover(out wantMove);
 
-            if (NpcDoors.ChamberAt(playerTransform.position, withShip: true) is { } airlock &&
-                GameInternals.AirlockAccess.GetOuterDoor(airlock) is { Opened: true })
+            Airlock? airlock = NpcDoors.ChamberAt(playerTransform.position, withShip: true);
+            if (airlock != null && airlock.OuterDoor != null && airlock.OuterDoor.Opened)
             {
                 return agent.FlyTo(EvaRun.StandPoint(airlock), ChamberHoldArrival, out wantMove);
             }

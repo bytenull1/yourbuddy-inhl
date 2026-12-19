@@ -25,13 +25,11 @@ namespace YourBuddy
 
         internal bool Open { get; private set; }
         internal bool KeepPage { get; private set; }
-        private readonly Dictionary<string, Action> actions = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, string> replies = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (Action Run, string Reply)> actions = new(StringComparer.OrdinalIgnoreCase);
 
         internal IReadOnlyList<string> Commands(IReadOnlyList<string> normal)
         {
             actions.Clear();
-            replies.Clear();
             if (!Open) return [.. normal, "Items"];
 
             TidyItemFilter tidy = settings.Tidy;
@@ -43,8 +41,7 @@ namespace YourBuddy
                 bool on = (tidy & flag) != 0;
                 string label = $"{name}: {(on ? "on" : "off")}";
                 labels.Add(label);
-                actions[label] = () => settings.Tidy ^= flag;
-                replies[label] = $"{name} {(on ? "off" : "on")}.";
+                actions[label] = (() => settings.Tidy ^= flag, $"{name} {(on ? "off" : "on")}.");
             }
 
             foreach ((string name, SellItemFilter flag) in SellRows)
@@ -52,17 +49,15 @@ namespace YourBuddy
                 bool on = (sell & flag) != 0;
                 string label = $"{name}: {(on ? "on" : "off")}";
                 labels.Add(label);
-                actions[label] = () => settings.Sell ^= flag;
-                replies[label] = $"{name} {(on ? "off" : "on")}.";
+                actions[label] = (() => settings.Sell ^= flag, $"{name} {(on ? "off" : "on")}.");
             }
 
             labels.Add("Defaults");
-            actions["Defaults"] = () =>
+            actions["Defaults"] = (() =>
             {
                 settings.Tidy = TidyItemFilter.Default;
                 settings.Sell = SellItemFilter.Default;
-            };
-            replies["Defaults"] = "Item rules reset to defaults (disposable trash and trash boxes only).";
+            }, "Item rules reset to defaults (disposable trash and trash boxes only).");
 
             return labels;
         }
@@ -75,21 +70,19 @@ namespace YourBuddy
                 Open = KeepPage = true;
                 return "Choose what Buddy may tidy or sell.";
             }
-            if (!Open || !actions.TryGetValue(text, out Action? run))
+            if (!Open || !actions.TryGetValue(text, out (Action Run, string Reply) entry))
             {
                 Reset();
                 return null;
             }
-            string reply = replies[text];
-            run();
-            return reply;
+            entry.Run();
+            return entry.Reply;
         }
 
         internal void Reset()
         {
             Open = KeepPage = false;
             actions.Clear();
-            replies.Clear();
         }
     }
 }

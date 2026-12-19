@@ -407,11 +407,11 @@ namespace YourBuddy
             {
                 if (station == null || !station.isActiveAndEnabled) continue;
 
-                InstantItemDetector? detector = GameInternals.SellStationAccess.GetItemDetector(station);
+                InstantItemDetector? detector = GameInternals.SellStationAccess.ItemDetector(station);
                 if (detector == null) continue;
 
                 if (collectContents) PutAwayItems.UnionWith(detector.GetItemsInZone());
-                if (GameInternals.SellStationAccess.GetDetectionBoxes(detector) is not { } boxes) continue;
+                if (detector.DetectionBoxes is not { } boxes) continue;
 
                 Transform frame = detector.transform;
                 foreach (DetectionBox box in boxes)

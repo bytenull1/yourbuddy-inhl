@@ -144,12 +144,19 @@ namespace YourBuddy
             }
             Grabbable pipe = Object.Instantiate(prefab, Holder());
             pipe.name = "YB_Pipe";
-            if (pipe.TryGetComponent(out MeshRenderer renderer) && renderer.sharedMaterial != null && renderer.sharedMaterial.mainTexture is { } clean &&
-                BuddyGore.BloodyEnd(clean) is { } bloody)
+            if (pipe.TryGetComponent(out MeshRenderer renderer) && renderer.sharedMaterial != null)
             {
-                Material material = renderer.material;
-                material.SetTexture("_BaseMap", bloody);
-                material.mainTexture = bloody;
+                Texture clean = renderer.sharedMaterial.mainTexture;
+                if (clean != null)
+                {
+                    Texture2D? bloody = BuddyGore.BloodyEnd(clean);
+                    if (bloody != null)
+                    {
+                        Material material = renderer.material;
+                        material.SetTexture("_BaseMap", bloody);
+                        material.mainTexture = bloody;
+                    }
+                }
             }
             GameInternals.PropAccess.SetItem(pipe, PipeSignature, canStore: false, canSell: false, canTrash: true, price: 0);
             Place(pipe, parent, at, rotation);

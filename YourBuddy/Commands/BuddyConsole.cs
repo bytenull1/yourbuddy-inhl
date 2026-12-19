@@ -40,7 +40,7 @@ namespace YourBuddy
         /// <summary>
         /// Commands of their own, used too often to sit under a category.
         /// </summary>
-        private static readonly Dictionary<string, Sub> Singles = new()
+        private static readonly Dictionary<string, Sub> Singles = new(StringComparer.OrdinalIgnoreCase)
         {
             ["buddy_spawn"] = new("[number]", "replace every buddy with that many (1 by default)", Spawn),
             ["buddy_despawn"] = PerBuddy("", "remove it", (b, _) =>
@@ -56,7 +56,7 @@ namespace YourBuddy
         {
             if (_registered) return;
 
-            Add(new Category("buddy_order", "tell a buddy what to do; the dialog gives the same orders", new()
+            Add(new Category("buddy_order", "tell a buddy what to do; the dialog gives the same orders", new(StringComparer.OrdinalIgnoreCase)
             {
                 ["auto"] = new("[on|off]", "let the buddies decide for themselves, or only do as told",
                     args => Print(BuddyCommands.SetAutonomy(NpcConsole.Toggle(args, 0, YourBuddyPlugin.ConfigAutonomy.Value)))),
@@ -86,7 +86,7 @@ namespace YourBuddy
             // docs/anomalies.md#7-testing
             Add(new Category("buddy_anomaly", "the anomalies: state, start one, end it", [], "[<kind>|end|roll|list|forget] [@who]"));
 
-            Add(new Category("buddy_dev", "testing and debugging", new()
+            Add(new Category("buddy_dev", "testing and debugging", new(StringComparer.OrdinalIgnoreCase)
             {
                 ["drain"] = new("<oxygen|fuel|energy>", "lower a ship resource to 20% for testing",
                     args => Print(BuddyResourceDebug.Drain(args))),
@@ -168,7 +168,7 @@ namespace YourBuddy
         private static void Dispatch(Category category, string[] args)
         {
             int at = Array.FindIndex(args, a => !a.StartsWith("@", StringComparison.Ordinal));
-            if (at >= 0 && category.Subs.TryGetValue(args[at].ToLowerInvariant(), out Sub? sub))
+            if (at >= 0 && category.Subs.TryGetValue(args[at], out Sub? sub))
             {
                 string[] rest = new string[args.Length - 1];
                 Array.Copy(args, 0, rest, 0, at);
@@ -263,7 +263,7 @@ namespace YourBuddy
         {
             if (rest.Length < 1) return ScareSounds.List();
 
-            if (!System.Enum.TryParse(rest[0], true, out ScareSound kind)) return "Categories: " + string.Join(", ", System.Enum.GetNames(typeof(ScareSound)));
+            if (!Enum.TryParse(rest[0], true, out ScareSound kind)) return "Categories: " + string.Join(", ", Enum.GetNames(typeof(ScareSound)));
 
             int? index = null;
             if (rest.Length >= 2)

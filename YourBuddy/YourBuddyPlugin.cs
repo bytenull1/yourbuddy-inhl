@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -69,6 +71,15 @@ namespace YourBuddy
 
         internal static ItemPolicySettings ItemSettings { get; } = new();
 
+        private static readonly string[] LegacyItemConfigKeys = ["TidyItems", "SellItems"];
+
+        private static readonly string[] AnimationScriptWhitelist =
+        [
+            "ArmAnimator", "EyeAnimator", "BlinkAnimator", "MovementAnimator",
+            "MaterialAnimator", "FadingAnimator", "FadingSpriteAnimator",
+            "ShakeAnimator", "RotationAnimator", "WaveAnimator", "InterferenceAnimator"
+        ];
+
         private void RemoveLegacyItemConfig()
         {
             // Bind first to take the old entries out of BepInEx's orphan list before removal.
@@ -76,7 +87,7 @@ namespace YourBuddy
             Config.SaveOnConfigSet = false;
             try
             {
-                foreach (string key in new[] { "TidyItems", "SellItems" })
+                foreach (string key in LegacyItemConfigKeys)
                 {
                     ConfigDefinition definition = new("General", key);
                     Config.Bind(definition, "");
@@ -286,7 +297,7 @@ namespace YourBuddy
         {
             if (GameManager.Instance == null) return null;
 
-            Player? playerPrefab = GameInternals.GameManagerAccess.GetPlayerPrefab(GameManager.Instance);
+            Player? playerPrefab = GameInternals.GameManagerAccess.PlayerPrefab(GameManager.Instance);
             if (playerPrefab == null) return null;
 
             // Deactivate at once so the player's Start()/Awake() never run on the clone.
@@ -316,20 +327,14 @@ namespace YourBuddy
             GameObject? animatedModel = null;
             if (npcGo.TryGetComponent(out PlayerController cloneController))
             {
-                ragdollObject = GameInternals.PlayerControllerAccess.GetRagdollObject(cloneController);
-                ragdollRigidbody = GameInternals.PlayerControllerAccess.GetRagdollRigidbody(cloneController);
-                Animator? modelAnimator = GameInternals.PlayerControllerAccess.GetModelAnimator(cloneController);
+                ragdollObject = GameInternals.PlayerControllerAccess.RagdollObject(cloneController);
+                ragdollRigidbody = GameInternals.PlayerControllerAccess.RagdollRigidbody(cloneController);
+                Animator? modelAnimator = GameInternals.PlayerControllerAccess.ModelAnimator(cloneController);
                 if (modelAnimator != null) animatedModel = modelAnimator.gameObject;
             }
 
             // Strip game logic, keeping animation scripts.
             MonoBehaviour[] monoBehaviours = npcGo.GetComponentsInChildren<MonoBehaviour>(true);
-            string[] animationScriptWhitelist =
-            [
-                "ArmAnimator", "EyeAnimator", "BlinkAnimator", "MovementAnimator",
-                "MaterialAnimator", "FadingAnimator", "FadingSpriteAnimator",
-                "ShakeAnimator", "RotationAnimator", "WaveAnimator", "InterferenceAnimator"
-            ];
 
             for (int i = monoBehaviours.Length - 1; i >= 0; i--)
             {
@@ -344,12 +349,7 @@ namespace YourBuddy
                 string tName = mb.GetType().Name;
                 if (tName.Contains("IK") || tName.Contains("Bone") || tName.Contains("Rig") || tName.Contains("Constraint")) continue;
 
-                bool isAnimationScript = false;
-                foreach (string wl in animationScriptWhitelist)
-                {
-                    if (tName.Contains(wl)) { isAnimationScript = true; break; }
-                }
-                if (isAnimationScript) continue;
+                if (Array.Exists(AnimationScriptWhitelist, wl => tName.Contains(wl))) continue;
 
                 mb.enabled = false;
                 DestroyImmediate(mb);
@@ -416,11 +416,14 @@ namespace YourBuddy
             // EquipmentSystem is already stripped, so nothing re-enables it.
             foreach (Renderer r in npcGo.GetComponentsInChildren<Renderer>(true))
             {
-                string fullPath = GetGameObjectPath(r.gameObject).ToLowerInvariant();
+                string fullPath = GetGameObjectPath(r.gameObject);
 
-                if (fullPath.Contains("playerpilotsuit") && fullPath.Contains("armature") &&
-                    fullPath.Contains("torso") && fullPath.Contains("chest") &&
-                    fullPath.Contains("head") && fullPath.Contains("avatar"))
+                if (fullPath.Contains("playerpilotsuit", StringComparison.OrdinalIgnoreCase) &&
+                    fullPath.Contains("armature", StringComparison.OrdinalIgnoreCase) &&
+                    fullPath.Contains("torso", StringComparison.OrdinalIgnoreCase) &&
+                    fullPath.Contains("chest", StringComparison.OrdinalIgnoreCase) &&
+                    fullPath.Contains("head", StringComparison.OrdinalIgnoreCase) &&
+                    fullPath.Contains("avatar", StringComparison.OrdinalIgnoreCase))
                 {
                     r.enabled = false;
                 }
@@ -428,8 +431,10 @@ namespace YourBuddy
 
             foreach (Transform child in npcGo.GetComponentsInChildren<Transform>(true))
             {
-                string name = child.name.ToLowerInvariant();
-                if (name.Contains("camera") || name.Contains("audio") || name.Contains("placepreview"))
+                string name = child.name;
+                if (name.Contains("camera", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("audio", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("placepreview", StringComparison.OrdinalIgnoreCase))
                 {
                     child.gameObject.SetActive(false);
                 }
@@ -465,14 +470,20 @@ namespace YourBuddy
 
         private static string GetGameObjectPath(GameObject obj)
         {
-            string path = obj.name;
-            Transform parent = obj.transform.parent;
-            while (parent != null)
+            List<string> segments = [];
+            Transform current = obj.transform;
+            while (current != null)
             {
-                path = parent.name + "/" + path;
-                parent = parent.parent;
+                segments.Add(current.name);
+                current = current.parent;
             }
-            return path;
+            StringBuilder path = new();
+            for (int i = segments.Count - 1; i >= 0; i--)
+            {
+                if (i < segments.Count - 1) path.Append('/');
+                path.Append(segments[i]);
+            }
+            return path.ToString();
         }
     }
 

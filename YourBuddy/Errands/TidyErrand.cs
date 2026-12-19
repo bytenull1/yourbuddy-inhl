@@ -305,7 +305,7 @@ namespace YourBuddy
                 float distSq = (bin.transform.position - from).sqrMagnitude;
                 if (distSq > bestSq || Skips.Has(bin.transform)) continue;
 
-                ItemDestroyer? slot = GameInternals.TrashCanAccess.GetItemDestroyer(bin);
+                ItemDestroyer? slot = GameInternals.TrashCanAccess.ItemDestroyer(bin);
                 if (slot == null || !slot.enabled || !Loadable(slot)) continue;
 
                 best = bin;
