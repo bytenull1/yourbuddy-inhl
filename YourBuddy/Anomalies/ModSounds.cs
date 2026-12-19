@@ -48,7 +48,7 @@ namespace YourBuddy
         internal static List<string> Named(string prefix) =>
             typeof(ModSounds).Assembly.GetManifestResourceNames()
                 .Where(n => n.StartsWith(Prefix + prefix, StringComparison.Ordinal) && n.EndsWith(".ogg", StringComparison.Ordinal))
-                .Select(n => n.Substring(Prefix.Length, n.Length - Prefix.Length - ".ogg".Length))
+                .Select(n => n[Prefix.Length..^".ogg".Length])
                 .ToList();
 
         /// <summary>
@@ -197,7 +197,7 @@ namespace YourBuddy
             if (Failed.Contains(clip)) return false;
 
             byte[]? data = Read(Prefix + clip + ".ogg");
-            var info = new CREATESOUNDEXINFO { cbsize = Marshal.SizeOf(typeof(CREATESOUNDEXINFO)), length = (uint)(data?.Length ?? 0) };
+            var info = new CREATESOUNDEXINFO { cbsize = Marshal.SizeOf<CREATESOUNDEXINFO>(), length = (uint)(data?.Length ?? 0) };
             RESULT result = data == null ? RESULT.ERR_FILE_NOTFOUND :
                 RuntimeManager.CoreSystem.createSound(data, MODE.OPENMEMORY | MODE.CREATESAMPLE | MODE._3D | MODE._3D_LINEARSQUAREROLLOFF,
                                                       ref info, out sound);

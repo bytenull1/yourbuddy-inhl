@@ -341,14 +341,17 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// The nearest of `count` points, flat, from the buddy.
+        /// The flat distance to the nearest candidate, or zero when there are none.
         /// </summary>
-        protected float Nearest(int count, System.Func<int, Vector3> pointAt)
+        protected float Nearest<T>(List<T> candidates, System.Func<T, Vector3> position)
         {
             float nearest = float.MaxValue;
-            for (int i = 0; i < count; i++) nearest = Mathf.Min(nearest, Items.FlatDistanceSq(pointAt(i), Here));
+            foreach (T candidate in candidates)
+            {
+                nearest = Mathf.Min(nearest, Items.FlatDistanceSq(position(candidate), Here));
+            }
 
-            return count > 0 ? Mathf.Sqrt(nearest) : 0f;
+            return candidates.Count > 0 ? Mathf.Sqrt(nearest) : 0f;
         }
     }
 

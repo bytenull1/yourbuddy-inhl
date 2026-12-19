@@ -496,7 +496,7 @@ namespace YourBuddy
         {
             if (planLater) return false;
             bool? known = useMemo ? Remembered(leg) : null;
-            if (known == false || (known == true && !walk)) return known.Value;
+            if (known is bool reachable && (!reachable || !walk)) return reachable;
 
             int plans = 0;
             string? failure = null;

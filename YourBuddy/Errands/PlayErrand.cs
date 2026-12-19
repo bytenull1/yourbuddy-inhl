@@ -296,7 +296,7 @@ namespace YourBuddy
         public override int Count(out float nearest)
         {
             CollectPlayItems(out _);
-            nearest = Nearest(PlayItems.Count, i => PlayItems[i].transform.position);
+            nearest = Nearest(PlayItems, static item => item.transform.position);
             return PlayItems.Count;
         }
 
@@ -821,7 +821,7 @@ namespace YourBuddy
         /// </summary>
         private void Lower(PlayTask task, Vector3 centre, Quaternion? rotation, string done)
         {
-            if (rotation.HasValue) Body.Hands.Turn(rotation.Value);
+            if (rotation is { } targetRotation) Body.Hands.Turn(targetRotation);
             Body.Hands.ReachTo(centre, PlayLowerSpeed);
             task.LowerTo = centre;
             task.LowerDone = done;

@@ -224,7 +224,7 @@ namespace YourBuddy
         public override int Count(out float nearest)
         {
             CollectTidySpots(out _);
-            nearest = Nearest(TidySpots.Count, i => TidySpots[i].Point);
+            nearest = Nearest(TidySpots, static spot => spot.Point);
             return TidySpots.Count;
         }
 

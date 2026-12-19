@@ -498,7 +498,7 @@ namespace YourBuddy
         public override int Count(out float nearest)
         {
             CollectSellCandidates(out _);
-            nearest = Nearest(SellCandidates.Count, i => SellCandidates[i].Box.transform.position);
+            nearest = Nearest(SellCandidates, static candidate => candidate.Box.transform.position);
             return SellCandidates.Count;
         }
 

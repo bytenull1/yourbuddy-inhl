@@ -339,12 +339,14 @@ namespace YourBuddy
         internal static string Describe()
         {
             Gather();
-            string text = "";
-            foreach (KeyValuePair<ScareSound, List<Source>> entry in Found)
+            StringBuilder text = new();
+            foreach (var (kind, sources) in Found)
             {
-                text += (text.Length > 0 ? ", " : "") + entry.Key + " " + entry.Value.Count;
+                if (text.Length > 0) text.Append(", ");
+
+                text.Append(kind).Append(' ').Append(sources.Count);
             }
-            return text.Length > 0 ? text : "none";
+            return text.Length > 0 ? text.ToString() : "none";
         }
     }
 }

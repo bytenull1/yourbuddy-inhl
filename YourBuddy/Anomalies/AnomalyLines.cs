@@ -103,15 +103,15 @@ namespace YourBuddy
         /// </summary>
         internal static (string said, string reply)? Order(AnomalySeverity ceiling)
         {
-            (string, string)[][] pools = ceiling switch
+            (string Said, string Reply)[][] pools = ceiling switch
             {
                 AnomalySeverity.Extreme => Random.value < 0.6f ? [ExtremeOrders, ScaryOrders, StrangeOrders] : [ScaryOrders, ExtremeOrders, StrangeOrders],
                 AnomalySeverity.Scary => Random.value < 0.7f ? [ScaryOrders, StrangeOrders] : [StrangeOrders, ScaryOrders],
                 _ => [StrangeOrders],
             };
-            foreach ((string, string)[] pool in pools)
+            foreach (var pool in pools)
             {
-                if (AnomalyMemory.TryUnsaid(pool, o => "$ " + o.Item1, out (string, string) order)) return order;
+                if (AnomalyMemory.TryUnsaid(pool, static order => "$ " + order.Said, out var picked)) return picked;
             }
             return null;
         }
@@ -124,14 +124,15 @@ namespace YourBuddy
         {
             bool numbered = name.Length > 0 && char.IsDigit(name[name.Length - 1]);
             string[] forms = numbered ? WrongNames[1..] : WrongNames;
-            return AnomalyMemory.TryUnsaid(forms, f => "title " + f, out string form) ? string.Format(CultureInfo.CurrentCulture, form, name) : null;
+            return AnomalyMemory.TryUnsaid(forms, static f => "title " + f, out var form)
+                ? string.Format(CultureInfo.CurrentCulture, form, name) : null;
         }
 
         private static string? Unsaid(params string[][] pools)
         {
             foreach (string[] pool in pools)
             {
-                if (AnomalyMemory.TryUnsaid(pool, line => line, out string line)) return line;
+                if (AnomalyMemory.TryUnsaid(pool, static line => line, out var line)) return line;
             }
             return null;
         }

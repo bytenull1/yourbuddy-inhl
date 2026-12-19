@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using NPC.Core;
 using NPC.Core.World;
 using Space;
@@ -496,26 +498,24 @@ namespace YourBuddy
         /// The scored table, for the HUD's Why line, buddy_dev mind and the level-2 trace. Built from the
         /// already sorted list, so the order is the ranking.
         /// </summary>
-        private void BuildUrgeReport()
-        {
-            urgeReport = "";
-            for (int i = 0; i < urgeScores.Count; i++)
-            {
-                urgeReport += (i > 0 ? ", " : "") + $"{UrgeName(urgeScores[i].Urge)} {urgeScores[i].Score:0.00}";
-            }
-        }
+        private void BuildUrgeReport() => urgeReport = FormatUrgeScores(urgeScores.Count);
 
         /// <summary>
         /// What the chosen urge beat, for the one-line [mind] entry.
         /// </summary>
-        private string Runners()
+        private string Runners() => FormatUrgeScores(Mathf.Min(UrgePickTop, urgeScores.Count));
+
+        private string FormatUrgeScores(int count)
         {
-            string text = "";
-            for (int i = 0; i < Mathf.Min(UrgePickTop, urgeScores.Count); i++)
+            StringBuilder text = new();
+            for (int i = 0; i < count; i++)
             {
-                text += (i > 0 ? ", " : "") + $"{UrgeName(urgeScores[i].Urge)} {urgeScores[i].Score:0.00}";
+                if (i > 0) text.Append(", ");
+
+                Weighed entry = urgeScores[i];
+                text.Append(UrgeName(entry.Urge)).Append(' ').Append(entry.Score.ToString("0.00", CultureInfo.CurrentCulture));
             }
-            return text;
+            return text.ToString();
         }
 
         /// <summary>

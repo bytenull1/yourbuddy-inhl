@@ -22,7 +22,12 @@ namespace YourBuddy
         // One cell costs 750-1050 at the default price multiplier.
         private static readonly int[] Limits = [0, 1500, 3000, 6000, 12000];
 
-        internal ResourceRule Rule(int kind) => kind switch { 0 => Oxygen, 1 => Fuel, _ => Energy };
+        internal ResourceRule Rule(int kind) => kind switch
+        {
+            ResourceKinds.Oxygen => Oxygen,
+            ResourceKinds.Fuel => Fuel,
+            _ => Energy,
+        };
         internal bool CanBuy(ResourceRule rule, int price, int cash) =>
             !Paused && rule.Enabled && Buying && price > 0 && price <= Budget && price <= cash;
 

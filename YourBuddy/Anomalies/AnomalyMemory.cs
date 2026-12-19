@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
-using UnityEngine;
+using System.Diagnostics.CodeAnalysis;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy
 {
@@ -28,7 +30,7 @@ namespace YourBuddy
         /// <summary>
         /// A random entry of `pool` whose key was never said, now marked said. False when all were.
         /// </summary>
-        internal static bool TryUnsaid<T>(T[] pool, System.Func<T, string> key, out T picked)
+        internal static bool TryUnsaid<T>(T[] pool, Func<T, string> key, [MaybeNullWhen(false)] out T picked)
         {
             int start = Random.Range(0, pool.Length);
             for (int i = 0; i < pool.Length; i++)
@@ -36,7 +38,7 @@ namespace YourBuddy
                 picked = pool[(start + i) % pool.Length];
                 if (Said.Add(key(picked))) return true;
             }
-            picked = default!; // only read when this returns true
+            picked = default;
             return false;
         }
 

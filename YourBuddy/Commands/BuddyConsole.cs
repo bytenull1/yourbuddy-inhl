@@ -108,8 +108,10 @@ namespace YourBuddy
             }));
 
             NpcConsole.Register(Owner, "buddy", WhileRunning(_ => Print(Help())));
-            foreach (KeyValuePair<string, Sub> single in Singles)
-                NpcConsole.Register(Owner, single.Key, WhileRunning(single.Value.Run), single.Value.Args, null);
+            foreach (var (name, sub) in Singles)
+            {
+                NpcConsole.Register(Owner, name, WhileRunning(sub.Run), sub.Args, null);
+            }
 
             foreach (Category category in Categories)
             {
@@ -144,20 +146,21 @@ namespace YourBuddy
         private static string Help()
         {
             StringBuilder text = new("YourBuddy commands. A per-buddy one takes @2, @name or @all; without, it goes to the * buddy.");
-            foreach (KeyValuePair<string, Sub> single in Singles) text.Append('\n').Append(Line(single.Key, single.Value).TrimStart());
+            foreach (var (name, sub) in Singles) text.Append('\n').Append(Line(name, sub).TrimStart());
 
             foreach (Category category in Categories)
             {
                 text.Append('\n').Append(category.Name).Append(" - ").Append(category.About);
                 if (category.Usage != null) text.Append("\n  ").Append(category.Usage);
 
-                foreach (KeyValuePair<string, Sub> sub in category.Subs) text.Append('\n').Append(Line(sub.Key, sub.Value));
+                foreach (var (name, sub) in category.Subs) text.Append('\n').Append(Line(name, sub));
             }
             text.Append("\nThe nav graph, doors and AI switches are NPC.Core's: npc_node, npc_gates, node_editor, debug_level, ai_disable");
             return text.ToString();
         }
 
-        private static string Line(string name, Sub sub) => "  " + name + (sub.Args.Length > 0 ? " " + sub.Args : "") + " - " + sub.Help;
+        private static string Line(string name, Sub sub) =>
+            sub.Args.Length > 0 ? $"  {name} {sub.Args} - {sub.Help}" : $"  {name} - {sub.Help}";
 
         /// <summary>
         /// The first argument that is not an @who picks the subcommand, which gets the rest.
@@ -175,7 +178,7 @@ namespace YourBuddy
             }
             StringBuilder text = new(at >= 0 ? "No '" + args[at] + "' in " + category.Name + ". " : "");
             text.Append(category.Name).Append(" - ").Append(category.About);
-            foreach (KeyValuePair<string, Sub> each in category.Subs) text.Append('\n').Append(Line(each.Key, each.Value));
+            foreach (var (name, entry) in category.Subs) text.Append('\n').Append(Line(name, entry));
 
             Print(text.ToString());
         }
@@ -362,7 +365,7 @@ namespace YourBuddy
                     continue;
                 }
                 named = true;
-                string who = arg.Substring(1);
+                string who = arg[1..];
                 if (who.Equals("all", StringComparison.OrdinalIgnoreCase))
                 {
                     foreach (BuddyBehaviour buddy in BuddyManager.All)

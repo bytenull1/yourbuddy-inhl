@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using NPC.Core;
 using NPC.Core.Navigation;
 
@@ -28,7 +29,8 @@ namespace YourBuddy
         /// </summary>
         private static readonly string[] FloatingNames = ["Status", "Follow", "Stay", "Inside", "Decide"];
 
-        private static readonly Dictionary<bool, string[]> InsideNames = [];
+        private static readonly string[] SuitedInsideNames = Names.Where(static name => name != "Inside").ToArray();
+        private static readonly string[] UnsuitedInsideNames = SuitedInsideNames.Where(static name => name != "Unsuit").ToArray();
 
         /// <summary>
         /// The commands page for one buddy. Outside it lists only what works there; inside it shows
@@ -38,19 +40,7 @@ namespace YourBuddy
         {
             if (buddy.IsOutside) return buddy.Floating ? FloatingNames : OutsideNames;
 
-            bool suited = buddy.SuitSuited;
-            if (!InsideNames.TryGetValue(suited, out string[]? names))
-            {
-                List<string> list = [];
-                foreach (string name in Names)
-                {
-                    if (name == "Inside" || (name == "Unsuit" && !suited)) continue;
-
-                    list.Add(name);
-                }
-                InsideNames[suited] = names = [.. list];
-            }
-            return names;
+            return buddy.SuitSuited ? SuitedInsideNames : UnsuitedInsideNames;
         }
 
         private static readonly string[] GotoWords = ["goto", "go to", "walk", "move to"];
@@ -66,8 +56,7 @@ namespace YourBuddy
         {
             if (string.IsNullOrWhiteSpace(text)) return "...";
 
-            string lower = text.Trim().ToLowerInvariant();
-            List<BuddyBehaviour> targets = Targets(buddy, ref lower);
+            var (lower, targets) = ResolveTargets(buddy, text.Trim().ToLowerInvariant());
 
             if (Has(lower, "status", "how are you", "what are you doing"))
             {
@@ -154,26 +143,26 @@ namespace YourBuddy
         }
 
         /// <summary>
-        /// The buddy talked to, or with a group word (removed from `lower`) every living, awake buddy.
+        /// The command text with group words removed, and the buddies who should hear it.
         /// </summary>
-        private static List<BuddyBehaviour> Targets(BuddyBehaviour buddy, ref string lower)
+        private static (string Text, List<BuddyBehaviour> Targets) ResolveTargets(BuddyBehaviour buddy, string text)
         {
             bool group = false;
             foreach (string word in GroupWords)
             {
-                if (!HasExact(lower, word)) continue;
+                if (!HasExact(text, word)) continue;
 
-                lower = lower.Replace(word, " ");
+                text = text.Replace(word, " ");
                 group = true;
             }
-            if (!group) return [buddy];
+            if (!group) return (text, [buddy]);
 
             List<BuddyBehaviour> all = [];
             foreach (BuddyBehaviour other in BuddyManager.Snapshot())
             {
                 if (other != null && !other.IsDead && !other.Asleep) all.Add(other);
             }
-            return all;
+            return (text, all);
         }
 
         /// <summary>
@@ -209,7 +198,7 @@ namespace YourBuddy
             return false;
         }
 
-        private static bool IsConsonant(char c) => c >= 'a' && c <= 'z' && "aeiou".IndexOf(c) < 0;
+        private static bool IsConsonant(char c) => c is >= 'a' and <= 'z' && !"aeiou".Contains(c);
 
         private static bool HasExact(string text, params string[] keywords)
         {
@@ -234,22 +223,13 @@ namespace YourBuddy
         /// </summary>
         private static bool TryNumber(string text, out int value)
         {
-            value = 0;
-            int start = -1;
-            for (int i = 0; i <= text.Length; i++)
-            {
-                bool digit = i < text.Length && char.IsDigit(text[i]);
-                if (digit && start < 0)
-                {
-                    start = i;
-                }
-                else if (!digit && start >= 0)
-                {
-                    return int.TryParse(text[start..i], NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out value);
-                }
-            }
-            return false;
+            int start = 0;
+            while (start < text.Length && !char.IsDigit(text[start])) start++;
+
+            int end = start;
+            while (end < text.Length && char.IsDigit(text[end])) end++;
+
+            return int.TryParse(text.AsSpan(start, end - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
         }
     }
 }
