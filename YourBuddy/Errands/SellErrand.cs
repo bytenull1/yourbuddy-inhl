@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NPC.Core;
 using NPC.Core.Agents;
@@ -168,7 +169,7 @@ namespace YourBuddy
             {
                 for (Transform? t = Station.transform; t != null; t = t.parent)
                 {
-                    if (t.name.StartsWith("ShipyardStationParts")) return true;
+                    if (t.name.StartsWith("ShipyardStationParts", StringComparison.Ordinal)) return true;
                 }
                 return false;
             }

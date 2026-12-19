@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 
 namespace YourBuddy
@@ -123,7 +124,7 @@ namespace YourBuddy
         {
             bool numbered = name.Length > 0 && char.IsDigit(name[name.Length - 1]);
             string[] forms = numbered ? WrongNames[1..] : WrongNames;
-            return AnomalyMemory.TryUnsaid(forms, f => "title " + f, out string form) ? string.Format(form, name) : null;
+            return AnomalyMemory.TryUnsaid(forms, f => "title " + f, out string form) ? string.Format(CultureInfo.CurrentCulture, form, name) : null;
         }
 
         private static string? Unsaid(params string[][] pools)

@@ -78,7 +78,7 @@ namespace YourBuddy
                     (b, rest) => rest.Length < 1 ? "Usage: buddy_order terminal <oxygen|climate> [@who]" : BuddyCommands.Terminal(b, rest[0])),
                 ["resources"] = new("[oxygen|fuel|energy|buying [on|off]] | [limit <amount>]",
                     "show or change the resource duties every buddy shares",
-                    args => Print(BuddyCommands.Resources(Array.FindAll(args, a => !a.StartsWith("@"))))),
+                    args => Print(BuddyCommands.Resources(Array.FindAll(args, a => !a.StartsWith("@", StringComparison.Ordinal))))),
                 ["password"] = new("<code>", "tell every buddy a door code",
                     args => Print(args.Length < 1 ? "Usage: buddy_order password <code>" : BuddyCommands.GivePassword(args[0]))),
             }));
@@ -164,7 +164,7 @@ namespace YourBuddy
         /// </summary>
         private static void Dispatch(Category category, string[] args)
         {
-            int at = Array.FindIndex(args, a => !a.StartsWith("@"));
+            int at = Array.FindIndex(args, a => !a.StartsWith("@", StringComparison.Ordinal));
             if (at >= 0 && category.Subs.TryGetValue(args[at].ToLowerInvariant(), out Sub? sub))
             {
                 string[] rest = new string[args.Length - 1];
@@ -311,7 +311,7 @@ namespace YourBuddy
         /// </summary>
         private static void Anomaly(string[] args)
         {
-            string first = args.Length > 0 && !args[0].StartsWith("@") ? args[0] : "";
+            string first = args.Length > 0 && !args[0].StartsWith("@", StringComparison.Ordinal) ? args[0] : "";
             if (first.Length == 0)
             {
                 Print("Anomalies: " + AnomalyDirector.Describe() + "\nThis save: " + AnomalyMemory.Describe() +

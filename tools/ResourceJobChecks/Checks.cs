@@ -175,7 +175,7 @@ public sealed class Checks(ITestOutputHelper output)
         job.DueAt = 0;
         ResourceDuty.Owner = job;
         ResourceDuty.Status = "Refilling oxygen";
-        Check(job.Describe().StartsWith("active - Refilling oxygen"), "active owner HUD is active");
+        Check(job.Describe().StartsWith("active - Refilling oxygen", StringComparison.Ordinal), "active owner HUD is active");
         Check(job.Count(out _) == 0, "active owner cannot be scheduled twice");
         Check(new ResourceErrand(new()).Describe().Contains("another buddy"), "other buddy HUD waits for owner");
         ResourceDuty.Owner = null;
@@ -214,9 +214,9 @@ public sealed class Checks(ITestOutputHelper output)
             Check(BuddyResourceDebug.Drain([resource]).Contains("No capacity"), "zero capacity rejected");
             reserve.Capacity = 100;
         }
-        Check(BuddyResourceDebug.Drain([]).StartsWith("Usage"), "missing argument rejected");
-        Check(BuddyResourceDebug.Drain(["food"]).StartsWith("Usage"), "unknown resource rejected");
-        Check(BuddyResourceDebug.Drain(["fuel", "extra"]).StartsWith("Usage"), "extra argument rejected");
+        Check(BuddyResourceDebug.Drain([]).StartsWith("Usage", StringComparison.Ordinal), "missing argument rejected");
+        Check(BuddyResourceDebug.Drain(["food"]).StartsWith("Usage", StringComparison.Ordinal), "unknown resource rejected");
+        Check(BuddyResourceDebug.Drain(["fuel", "extra"]).StartsWith("Usage", StringComparison.Ordinal), "extra argument rejected");
         ship.FuelManager.Value = 100;
         Check(BuddyResourceDebug.Drain(["FUEL"]).Contains("drained"), "resource argument is case insensitive");
         // A spent cell is taken out once Buddy is at the loader with a charged one.
@@ -253,7 +253,7 @@ public sealed class Checks(ITestOutputHelper output)
         ship.OxygenManager.Value = 90;
         ejections = loader.Ejections;
         spareBody.Leg!.Approach(out _); // Target reached.
-        Check(loader.Ejections == ejections + 1 && ResourceDuty.Owner == spareJob && spareBody.Leg!.Describe().StartsWith("putting away"),
+        Check(loader.Ejections == ejections + 1 && ResourceDuty.Owner == spareJob && spareBody.Leg!.Describe().StartsWith("putting away", StringComparison.Ordinal),
             "charged cell ejected at the target and the run goes on to store it");
         Time.time += 2f;
         spareBody.Leg!.Approach(out _); // Settled: plans the fetch.
@@ -268,7 +268,7 @@ public sealed class Checks(ITestOutputHelper output)
         ejections = loader.Ejections;
         IErrandBody idleBody = new();
         ResourceErrand idleJob = new(idleBody);
-        Check(idleJob.Count(out _) == 1 && idleJob.TryStart(out _) && idleBody.Leg!.Describe().StartsWith("refilling"),
+        Check(idleJob.Count(out _) == 1 && idleJob.TryStart(out _) && idleBody.Leg!.Describe().StartsWith("refilling", StringComparison.Ordinal),
             "an idle cell of the due kind is used");
         idleBody.Leg!.Approach(out _); // At the loader: loading starts.
         Check(loader.Loading && loader.Ejections == ejections && loader.Current == idle, "the idle cell is loaded in place");
@@ -281,9 +281,9 @@ public sealed class Checks(ITestOutputHelper output)
         loader.Current = other;
         IErrandBody otherBody = new();
         ResourceErrand otherJob = new(otherBody);
-        Check(otherJob.TryStart(out _) && otherBody.Leg!.Describe().StartsWith("clearing the loader"), "an idle cell of another kind is cleared");
+        Check(otherJob.TryStart(out _) && otherBody.Leg!.Describe().StartsWith("clearing the loader", StringComparison.Ordinal), "an idle cell of another kind is cleared");
         otherBody.Leg!.Approach(out _); // At the loader: eject.
-        Check(loader.Ejections == ejections + 1 && otherBody.Leg!.Describe().StartsWith("putting away"), "the cleared cell is stored as a spare");
+        Check(loader.Ejections == ejections + 1 && otherBody.Leg!.Describe().StartsWith("putting away", StringComparison.Ordinal), "the cleared cell is stored as a spare");
         otherJob.Cancel("check done");
         ResourceDuty.Settings.Paused = false;
         loader.Current = null;
@@ -307,7 +307,7 @@ public sealed class Checks(ITestOutputHelper output)
         Time.frameCount++;
         refillBody.Leg!.Approach(out _); // Buying kept the shop leg; this verifies the purchase.
         refillBody.Leg!.Approach(out _); // Verifying planned the fetch leg.
-        Check(refillBody.Hands.Item == boughtItem && refillBody.Leg != null && refillBody.Leg.Describe().StartsWith("refilling"),
+        Check(refillBody.Hands.Item == boughtItem && refillBody.Leg != null && refillBody.Leg.Describe().StartsWith("refilling", StringComparison.Ordinal),
             "bought cell is taken to the loader, not to storage");
         refillJob.Cancel("check done");
         ResourceDuty.Settings.Paused = false;

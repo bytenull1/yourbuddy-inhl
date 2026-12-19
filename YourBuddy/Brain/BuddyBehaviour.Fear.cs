@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
@@ -447,9 +448,9 @@ namespace YourBuddy
         /// </summary>
         private string DescribeFear()
         {
-            string text = fearState + ", stress " + stress.ToString("0.0") + "/" + FearStressCap.ToString("0");
-            if (monsterInSight) text += ", in sight " + monsterDist.ToString("0.0") + "m";
-            else if (monsterBehind) text += ", behind it " + monsterDist.ToString("0.0") + "m";
+            string text = fearState + ", stress " + stress.ToString("0.0", CultureInfo.CurrentCulture) + "/" + FearStressCap.ToString("0", CultureInfo.CurrentCulture);
+            if (monsterInSight) text += ", in sight " + monsterDist.ToString("0.0", CultureInfo.CurrentCulture) + "m";
+            else if (monsterBehind) text += ", behind it " + monsterDist.ToString("0.0", CultureInfo.CurrentCulture) + "m";
 
             if (mode == BuddyMode.Flee) text += " [" + fleePhase + "]";
             if (fearStalemate) text += ", stalemate";

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using NPC.Core;
 using NPC.Core.Agents;
@@ -372,7 +373,7 @@ namespace YourBuddy
             // "none" is the resting state, not news. The Mind line already says it is deciding.
             if (orderedMode.HasValue) text.Append("\nOrders: ").Append(DescribeOrders());
 
-            text.Append("\nPos: ").Append(transform.position.ToString("0.00"));
+            text.Append("\nPos: ").Append(transform.position.ToString("0.00", CultureInfo.InvariantCulture));
             if (agent.CurrentOwner != null) text.Append(", on ").Append(agent.CurrentOwner).Append(parked ? " (unloaded)" : "");
             text.Append('\n').Append(agent.DescribeSurroundings());
             // The timers are deadlines on Time.time. For a dead buddy they would count down with nothing behind them.
@@ -388,8 +389,8 @@ namespace YourBuddy
             }
             if (agent.MoveTarget is { } target)
             {
-                text.Append("\nTarget: ").Append(target.ToString("0.0")).Append(" (")
-                    .Append(Vector3.Distance(transform.position, target).ToString("0.0")).Append("m)");
+                text.Append("\nTarget: ").Append(target.ToString("0.0", CultureInfo.InvariantCulture)).Append(" (")
+                    .Append(Vector3.Distance(transform.position, target).ToString("0.0", CultureInfo.CurrentCulture)).Append("m)");
             }
 
             statusText = text.ToString();
@@ -415,7 +416,7 @@ namespace YourBuddy
 
             Player? player = NpcPlayer.Pilot;
             string away = player != null && player.Controller != null
-                ? ", " + Vector3.Distance(transform.position, player.Controller.CachedTransform.position).ToString("0.0") + " m away"
+                ? ", " + Vector3.Distance(transform.position, player.Controller.CachedTransform.position).ToString("0.0", CultureInfo.CurrentCulture) + " m away"
                 : "";
             return "#" + Number + " " + Name + (focused ? " *" : "") + " - " + state +
                    (agent.CurrentOwner != null ? ", on " + agent.CurrentOwner : "") + away;

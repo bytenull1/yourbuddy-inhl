@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace YourBuddy
 {
@@ -19,7 +20,7 @@ namespace YourBuddy
             for (int i = 0; i < ResourceKinds.Count; i++)
             {
                 string label = ResourceKinds.Label(i);
-                Add($"{char.ToUpperInvariant(label[0])}{label[1..]}: {(s.Rule(i).Enabled ? "on" : "off")}", i.ToString());
+                Add($"{char.ToUpperInvariant(label[0])}{label[1..]}: {(s.Rule(i).Enabled ? "on" : "off")}", i.ToString(CultureInfo.InvariantCulture));
             }
             Add($"Buying: {(s.Buying ? "on" : "off")}", "buying");
             Add($"Limit: {s.Budget}", "budget");
@@ -39,7 +40,7 @@ namespace YourBuddy
             s.Paused = false;
             if (action == "buying") { s.Buying = !s.Buying; return s.Buying ? "Buying allowed within the limit." : "Buying off."; }
             if (action == "budget") { s.CycleBudget(); return $"Spending limit: {s.Budget}."; }
-            int kind = int.Parse(action);
+            int kind = int.Parse(action, CultureInfo.InvariantCulture);
             ResourceRule rule = s.Rule(kind);
             rule.Enabled = !rule.Enabled;
             return $"{ResourceKinds.Label(kind)} duty {(rule.Enabled ? "on" : "off")}.";

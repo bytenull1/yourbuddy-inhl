@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using NPC.Core.World;
 using NPC.Core;
 using NPC.Core.Agents;
@@ -153,7 +154,7 @@ namespace YourBuddy
             {
                 return order + ", until revoked";
             }
-            return order + ", " + Mathf.Max(0f, OrderExpiry - (Time.time - orderedAt)).ToString("0") + "s left";
+            return order + ", " + Mathf.Max(0f, OrderExpiry - (Time.time - orderedAt)).ToString("0", CultureInfo.CurrentCulture) + "s left";
         }
 
         // The decider
@@ -393,13 +394,13 @@ namespace YourBuddy
         {
             string mind = DescribeMind();
             const string standingDown = "standing down - ";
-            if (mind.StartsWith(standingDown))
+            if (mind.StartsWith(standingDown, System.StringComparison.Ordinal))
             {
                 string reason = mind[standingDown.Length..];
-                bool shownElsewhere = reason == DescribeReachTask() || reason.StartsWith("order '");
+                bool shownElsewhere = reason == DescribeReachTask() || reason.StartsWith("order '", System.StringComparison.Ordinal);
                 return shownElsewhere ? null : "Mind: " + mind;
             }
-            return "Mind: " + mind + (urgeReport.Length > 0 && !urgeReport.StartsWith(standingDown) ? "\nWhy: " + urgeReport : "");
+            return "Mind: " + mind + (urgeReport.Length > 0 && !urgeReport.StartsWith(standingDown, System.StringComparison.Ordinal) ? "\nWhy: " + urgeReport : "");
         }
 
         /// <summary>

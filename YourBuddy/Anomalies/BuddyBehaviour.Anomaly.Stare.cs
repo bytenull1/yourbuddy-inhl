@@ -40,7 +40,7 @@ namespace YourBuddy
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
 
                 // The pane itself. Every window block of ship and station has a child 'Glass'.
-                if (!renderer.name.StartsWith("Glass")) continue;
+                if (!renderer.name.StartsWith("Glass", System.StringComparison.Ordinal)) continue;
 
                 float d = Vector3.Distance(renderer.bounds.center, here);
                 if (d > StareSearchRadius || d >= bestDist) continue;

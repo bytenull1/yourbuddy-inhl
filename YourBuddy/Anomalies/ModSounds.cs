@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -46,7 +47,7 @@ namespace YourBuddy
         /// </summary>
         internal static List<string> Named(string prefix) =>
             typeof(ModSounds).Assembly.GetManifestResourceNames()
-                .Where(n => n.StartsWith(Prefix + prefix) && n.EndsWith(".ogg"))
+                .Where(n => n.StartsWith(Prefix + prefix, StringComparison.Ordinal) && n.EndsWith(".ogg", StringComparison.Ordinal))
                 .Select(n => n.Substring(Prefix.Length, n.Length - Prefix.Length - ".ogg".Length))
                 .ToList();
 
@@ -69,7 +70,7 @@ namespace YourBuddy
             VECTOR vel = default;
             channel.set3DAttributes(ref pos, ref vel);
             DSP? filter = Muffle(core, channel, at, source);
-            float volume = scale * (clip.StartsWith("slime") ? SlimeVolume : clip.StartsWith("odd_") ? OddVolume : Volume);
+            float volume = scale * (clip.StartsWith("slime", StringComparison.Ordinal) ? SlimeVolume : clip.StartsWith("odd_", StringComparison.Ordinal) ? OddVolume : Volume);
             channel.setVolume(filter != null ? volume * MuffledVolume : volume);
             Active.Add((channel, filter, source, source != null ? source.InverseTransformPoint(at) : at));
             SyncListener(core);

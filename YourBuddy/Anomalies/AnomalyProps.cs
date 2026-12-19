@@ -301,7 +301,7 @@ namespace YourBuddy
 
             foreach (Cleanable dirt in Object.FindObjectsByType<Cleanable>(FindObjectsInactive.Include))
             {
-                if (dirt == null || dirt is SolarPanel || !dirt.name.StartsWith("DirtBlood") || dirt.name.StartsWith("DirtBloodSmudge")) continue;
+                if (dirt == null || dirt is SolarPanel || !dirt.name.StartsWith("DirtBlood", System.StringComparison.Ordinal) || dirt.name.StartsWith("DirtBloodSmudge", System.StringComparison.Ordinal)) continue;
 
                 _bloodTemplate = dirt;
                 break;
