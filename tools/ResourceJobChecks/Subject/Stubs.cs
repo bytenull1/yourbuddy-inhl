@@ -34,15 +34,15 @@ namespace UnityEngine
     public class GameObject { public bool activeInHierarchy = true; }
     public struct Vector3(float x, float y, float z)
     {
-        public float x=x, y=y, z=z;
-        public float sqrMagnitude => x*x+y*y+z*z;
-        public static float Dot(Vector3 a, Vector3 b) => a.x*b.x+a.y*b.y+a.z*b.z;
+        public float x = x, y = y, z = z;
+        public float sqrMagnitude => x * x + y * y + z * z;
+        public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
         public static Vector3 zero => new();
-        public static Vector3 one => new(1,1,1);
-        public static Vector3 up => new(0,1,0);
-        public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x+b.x,a.y+b.y,a.z+b.z);
-        public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x-b.x,a.y-b.y,a.z-b.z);
-        public static Vector3 operator *(Vector3 a, float b) => new(a.x*b,a.y*b,a.z*b);
+        public static Vector3 one => new(1, 1, 1);
+        public static Vector3 up => new(0, 1, 0);
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator *(Vector3 a, float b) => new(a.x * b, a.y * b, a.z * b);
     }
     public static class Time { public static float time; public static int frameCount; }
     public static class Mathf
@@ -235,7 +235,7 @@ namespace YourBuddy
         protected virtual string? WhyIdle => null;
         protected bool MayPlanNow => !Body.PlannedThisFrame;
         protected enum SetOffResult { InReach, Walking, NoPlan, NoPlansLeft, Later }
-        protected SetOffResult SetOff<T>(T leg, Action<T, NavPath?> begin, ref int plans, int max, ref string? failure, bool onePlanPerFrame = false, bool skipOnFailure = true) where T: ErrandLeg
+        protected SetOffResult SetOff<T>(T leg, Action<T, NavPath?> begin, ref int plans, int max, ref string? failure, bool onePlanPerFrame = false, bool skipOnFailure = true) where T : ErrandLeg
         {
             if (Body.InReach(leg)) { begin(leg, null); return SetOffResult.InReach; }
             if (onePlanPerFrame && !MayPlanNow) return SetOffResult.Later;
@@ -263,7 +263,7 @@ namespace YourBuddy
     internal static class Items
     {
         internal static bool Loadable(Component c) => c.isActiveAndEnabled;
-        internal static float FlatDistanceSq(Vector3 a, Vector3 b) => (a-b).sqrMagnitude;
+        internal static float FlatDistanceSq(Vector3 a, Vector3 b) => (a - b).sqrMagnitude;
         internal static Func<Grabbable, string?> Blocker = item => null;
         internal static string? TakeBlocker(Grabbable item, Grabbable? held) => Blocker(item);
         internal static Vector3 ItemTop(Grabbable item) => item.transform.position;

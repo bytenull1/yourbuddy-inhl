@@ -274,7 +274,7 @@ namespace YourBuddy
                     }
                 }
                 PlayTask task = new(this, session, item, kind, dropAt, dropNode)
-                    { MaxThrows = Random.Range(PlayThrowsMin, PlayThrowsMax + 1) };
+                { MaxThrows = Random.Range(PlayThrowsMin, PlayThrowsMax + 1) };
                 SetOffResult set = SetOff(task, Begin, playTry, PlayMaxPlans);
                 if (set == SetOffResult.Later) return Park(playTry, out report);
                 if (set == SetOffResult.NoPlansLeft) break;
@@ -332,7 +332,7 @@ namespace YourBuddy
             }
             PlayTask? fetch = blocker == null
                 ? new PlayTask(this, task.Session, task.Item, PlayKind.Throw, Vector3.zero, Vector3.zero)
-                    { Throws = task.Throws, MaxThrows = task.MaxThrows }
+                { Throws = task.Throws, MaxThrows = task.MaxThrows }
                 : null;
             if (fetch != null && Body.InReach(fetch))
             {

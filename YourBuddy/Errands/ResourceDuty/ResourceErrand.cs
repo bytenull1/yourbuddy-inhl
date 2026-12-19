@@ -479,7 +479,7 @@ namespace YourBuddy
                     }
                     // The prefab faces its local -z: the buttons and the outlet sit there.
                     Leg buy = new(this, outlet.position, shop.transform, Phase.Buy)
-                        { Shop = shop, Product = i, Front = Flat(shop.transform.forward * -1f) };
+                    { Shop = shop, Product = i, Front = Flat(shop.transform.forward * -1f) };
                     if (Plan(buy, true)) return true;
                     if (planLater) return false;
                 }

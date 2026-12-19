@@ -55,7 +55,7 @@ public sealed class Checks(ITestOutputHelper output)
         settings.Buying = false;
         Check(!settings.CanBuy(settings.Oxygen, 1, 100), "buying permission enforced");
         settings.Budget = 0;
-        foreach (int expected in new[] {1500, 3000, 6000, 12000, 0})
+        foreach (int expected in new[] { 1500, 3000, 6000, 12000, 0 })
         {
             settings.CycleBudget();
             Check(settings.Budget == expected, "click cycles spending presets");
@@ -84,7 +84,7 @@ public sealed class Checks(ITestOutputHelper output)
         menu.Reset();
         Check(!menu.KeepPage, "closing conversation resets navigation");
         ResourceProbeBudget budget = new(4);
-        for(int i = 0; i < 4; i++) Check(budget.Take(100), "bounded storage candidate allowed");
+        for (int i = 0; i < 4; i++) Check(budget.Take(100), "bounded storage candidate allowed");
         Check(!budget.Take(100) && !budget.Take(100), "same-frame searches share exhausted budget");
         Check(budget.Take(101), "storage search continues next frame");
         ResourceErrand ticking = new();

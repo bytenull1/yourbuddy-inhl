@@ -30,6 +30,9 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: yourbuddy-inhl/global.json
+      - name: Verify C# formatting
+        working-directory: yourbuddy-inhl
+        run: dotnet format whitespace . --folder --verify-no-changes
       - name: Check harnesses
         run: |
           for p in CommandChecks ResourceChecks ResourceJobChecks ItemPolicyChecks; do
