@@ -1,44 +1,43 @@
 using NPC.Core;
 using UnityEngine;
 
-namespace YourBuddy
+namespace YourBuddy;
+
+/// <summary>
+/// The scene sweeps NPC.Core's SceneScan leaves out: inactive objects included.
+/// npc-core:docs/invariants.md#scene-sweeps-are-budgeted
+/// </summary>
+internal static class SceneSweeps
 {
     /// <summary>
-    /// The scene sweeps NPC.Core's SceneScan leaves out: inactive objects included.
-    /// npc-core:docs/invariants.md#scene-sweeps-are-budgeted
+    /// One sweep per frame with inactive objects included. Read only.
     /// </summary>
-    internal static class SceneSweeps
+    internal static T[] WithInactive<T>() where T : Object => FrameArray<T>.Get();
+
+    /// <summary>
+    /// Includes inactive objects. Rescans after `rescan` seconds once SceneScan.MayRescan allows.
+    /// </summary>
+    internal static T[] Cached<T>(ref T[] items, ref float at, float rescan) where T : Object
     {
-        /// <summary>
-        /// One sweep per frame with inactive objects included. Read only.
-        /// </summary>
-        internal static T[] WithInactive<T>() where T : Object => FrameArray<T>.Get();
+        if ((at > 0f && Time.time < at) || !SceneScan.MayRescan(at <= 0f)) return items;
 
-        /// <summary>
-        /// Includes inactive objects. Rescans after `rescan` seconds once SceneScan.MayRescan allows.
-        /// </summary>
-        internal static T[] Cached<T>(ref T[] items, ref float at, float rescan) where T : Object
+        at = Time.time + rescan;
+        items = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
+        return items;
+    }
+
+    private static class FrameArray<T> where T : Object
+    {
+        private static T[] _items = [];
+        private static int _frame = -1;
+
+        internal static T[] Get()
         {
-            if ((at > 0f && Time.time < at) || !SceneScan.MayRescan(at <= 0f)) return items;
+            if (_frame == Time.frameCount) return _items;
 
-            at = Time.time + rescan;
-            items = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
-            return items;
-        }
-
-        private static class FrameArray<T> where T : Object
-        {
-            private static T[] _items = [];
-            private static int _frame = -1;
-
-            internal static T[] Get()
-            {
-                if (_frame == Time.frameCount) return _items;
-
-                _items = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
-                _frame = Time.frameCount;
-                return _items;
-            }
+            _items = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
+            _frame = Time.frameCount;
+            return _items;
         }
     }
 }

@@ -8,846 +8,845 @@ using NPC.Core.World;
 using Space;
 using UnityEngine;
 
-namespace YourBuddy
+namespace YourBuddy;
+
+using NavGraph = global::NPC.Core.Navigation.NavGraph;
+
+/// <summary>
+/// Fear of the Breathless. Seeing it, stress and state, holding back while Alert, and the Flee
+/// mode while Scared. docs/fear.md
+/// </summary>
+public sealed partial class BuddyBehaviour
 {
-    using NavGraph = global::NPC.Core.Navigation.NavGraph;
+    private float stress = 0f;
+
+    // Fear of the Breathless. Stress runs 0..FearStressCap, rates per second. docs/fear.md
+    /// <summary>
+    /// Nothing is cast at a monster further away than this.
+    /// </summary>
+    private const float FearSightRange = 18f;
+    /// <summary>
+    /// This near and in sight, Scared at once, whichever way it faces. Above the 1.7 m catch.
+    /// </summary>
+    private const float FearPanicDist = 2.5f;
+    /// <summary>
+    /// Calm, it notices the monster only within 65 degrees of where it faces. docs/fear.md §2
+    /// </summary>
+    private const float FearViewCos = 0.42f;
+    /// <summary>
+    /// Stress per second for a monster in view at the edge of sight range, multiplied
+    /// by up to (1 + FearProximityGain) as it closes to FearPanicDist, and by up to
+    /// (1 + FearApproachGain) while it closes in at FearApproachSpeed or faster.
+    /// </summary>
+    private const float FearStressRate = 0.15f;
+    private const float FearProximityGain = 2.5f;
+    private const float FearApproachGain = 0.5f;
+    private const float FearApproachSpeed = 2f;
+    private const float FearDecayRate = 0.4f;
+    private const float FearStressCap = 5f;
+    // Hysteresis. Alert enters at FearAlertEnter and leaves below FearAlertExit; Scared
+    // enters at FearScaredEnter and leaves below FearAlertEnter.
+    private const float FearAlertEnter = 1f;
+    private const float FearAlertExit = 0.5f;
+    private const float FearScaredEnter = 3f;
+    /// <summary>
+    /// Where the buddy looks from, above its feet.
+    /// </summary>
+    private const float FearEyeHeight = 1.5f;
+    private const float FearRestraintCos = 0.5f;
+    /// <summary>
+    /// A flee with nowhere left to go for this long is a stalemate. The buddy has run as
+    /// far as it can and the monster is still in sight. docs/fear.md §5
+    /// </summary>
+    private const float FleeStalemateSeconds = 6f;
+    /// <summary>
+    /// What the stress eases back to while stalemated, and no lower while it still sees it. It sits
+    /// between FearAlertExit and FearAlertEnter, so the buddy settles at Alert, not Calm.
+    /// </summary>
+    private const float FearStalemateStress = 0.75f;
+    /// <summary>
+    /// A stalemate is off again once the monster has closed this much on where it stood
+    /// when the flee ran out of options. From there it may have somewhere to run after all.
+    /// </summary>
+    private const float FleeStalemateClosed = 2f;
+    private float fearTickAt = 0f;
+    private float fearTraceAt = 0f;
+    private float fearGateLogAt = 0f;
+    private float fearHoldLogAt = 0f;
+    private bool monsterInSight = false;
+    /// <summary>
+    /// In a clear line but outside the view cone at the last tick.
+    /// </summary>
+    private bool monsterBehind = false;
+    /// <summary>
+    /// monsterDist at the previous tick if it was in sight then, else MaxValue. Gives the closing speed.
+    /// </summary>
+    private float seenDistBefore = float.MaxValue;
+    /// <summary>
+    /// When the flee last ran out of things to try (no hide, retreat or back-away, and no player
+    /// it can run to), else 0. Cleared the moment anything works. docs/fear.md §5
+    /// </summary>
+    private float fleeStuckSince = 0f;
+    /// <summary>
+    /// monsterDist when that clock started. The stalemate breaks if the monster closes on it.
+    /// </summary>
+    private float fleeStuckDist = float.MaxValue;
+    /// <summary>
+    /// The stalemate itself, stuck for FleeStalemateSeconds with the monster not within
+    /// FearPanicDist. The stress eases to FearStalemateStress instead of staying pinned.
+    /// </summary>
+    private bool fearStalemate = false;
+    private float fearStalemateLogAt = 0f;
 
     /// <summary>
-    /// Fear of the Breathless. Seeing it, stress and state, holding back while Alert, and the Flee
-    /// mode while Scared. docs/fear.md
+    /// The hide-or-run bias (docs/fear.md §5). Multiplied when the monster is watching, and again
+    /// when it is this near, since climbing into a closet in front of it is not hiding.
     /// </summary>
-    public sealed partial class BuddyBehaviour
+    private const float HideSeenFactor = 0.35f;
+    private const float HideMonsterClose = 6f;
+    /// <summary>
+    /// Added to the bias when the last retreat found nowhere to run to.
+    /// </summary>
+    private const float HideNoRetreatBias = 0.3f;
+    private float fleeClearanceCheckAt = 0f;
+    private float fleeHoldLogAt = 0f;
+    /// <summary>
+    /// The last retreat found no node to run to, so hiding is worth more. docs/fear.md §5
+    /// </summary>
+    private bool fleeRetreatFailed = false;
+    private Vector3 fleeTarget = Vector3.zero;
+    private Vector3 fleeFailedTarget = Vector3.zero;
+    private float fleeFailedTargetUntil = 0f;
+    private readonly List<Vector3> fleeCandidates = [];
+    private readonly List<KeyValuePair<float, Vector3>> fleeScored = [];
+    /// <summary>
+    /// A retreat leg that starts outside this from the monster may not come back within it.
+    /// </summary>
+    private const float FleeClearance = 3f;
+    /// <summary>
+    /// A retreat node must be at least this much further from the monster than the buddy is.
+    /// </summary>
+    private const float FleeMinGain = 4f;
+    /// <summary>
+    /// Beyond this from the monster, a retreat node is no safer for being further.
+    /// </summary>
+    private const float FleeSafeDist = 15f;
+    /// <summary>
+    /// Score cost per metre from a retreat node to the player, and per metre of trip.
+    /// </summary>
+    private const float FleePlayerWeight = 0.5f;
+    private const float FleeTripWeight = 0.1f;
+    /// <summary>
+    /// Retreat nodes tried per plan, each one A*.
+    /// </summary>
+    private const int FleePickAttempts = 5;
+    private const float FleeRetryDelay = 0.5f;
+    private const float FleeHoldRetryDelay = 1.5f;
+    private const float FleeBackAwayDist = 3f;
+    private const float FleeBackAwayTime = 1f;
+
+    // Stress and state
+
+    /// <summary>
+    /// Phase 2 of SlowUpdate. That runs ahead of Update's catch and dialog early-outs,
+    /// so this guards itself against both.
+    /// </summary>
+    private void UpdateFear()
     {
-        private float stress = 0f;
+        if (IsDead || agent.IsBeingCaught) return;
 
-        // Fear of the Breathless. Stress runs 0..FearStressCap, rates per second. docs/fear.md
-        /// <summary>
-        /// Nothing is cast at a monster further away than this.
-        /// </summary>
-        private const float FearSightRange = 18f;
-        /// <summary>
-        /// This near and in sight, Scared at once, whichever way it faces. Above the 1.7 m catch.
-        /// </summary>
-        private const float FearPanicDist = 2.5f;
-        /// <summary>
-        /// Calm, it notices the monster only within 65 degrees of where it faces. docs/fear.md §2
-        /// </summary>
-        private const float FearViewCos = 0.42f;
-        /// <summary>
-        /// Stress per second for a monster in view at the edge of sight range, multiplied
-        /// by up to (1 + FearProximityGain) as it closes to FearPanicDist, and by up to
-        /// (1 + FearApproachGain) while it closes in at FearApproachSpeed or faster.
-        /// </summary>
-        private const float FearStressRate = 0.15f;
-        private const float FearProximityGain = 2.5f;
-        private const float FearApproachGain = 0.5f;
-        private const float FearApproachSpeed = 2f;
-        private const float FearDecayRate = 0.4f;
-        private const float FearStressCap = 5f;
-        // Hysteresis. Alert enters at FearAlertEnter and leaves below FearAlertExit; Scared
-        // enters at FearScaredEnter and leaves below FearAlertEnter.
-        private const float FearAlertEnter = 1f;
-        private const float FearAlertExit = 0.5f;
-        private const float FearScaredEnter = 3f;
-        /// <summary>
-        /// Where the buddy looks from, above its feet.
-        /// </summary>
-        private const float FearEyeHeight = 1.5f;
-        private const float FearRestraintCos = 0.5f;
-        /// <summary>
-        /// A flee with nowhere left to go for this long is a stalemate. The buddy has run as
-        /// far as it can and the monster is still in sight. docs/fear.md §5
-        /// </summary>
-        private const float FleeStalemateSeconds = 6f;
-        /// <summary>
-        /// What the stress eases back to while stalemated, and no lower while it still sees it. It sits
-        /// between FearAlertExit and FearAlertEnter, so the buddy settles at Alert, not Calm.
-        /// </summary>
-        private const float FearStalemateStress = 0.75f;
-        /// <summary>
-        /// A stalemate is off again once the monster has closed this much on where it stood
-        /// when the flee ran out of options. From there it may have somewhere to run after all.
-        /// </summary>
-        private const float FleeStalemateClosed = 2f;
-        private float fearTickAt = 0f;
-        private float fearTraceAt = 0f;
-        private float fearGateLogAt = 0f;
-        private float fearHoldLogAt = 0f;
-        private bool monsterInSight = false;
-        /// <summary>
-        /// In a clear line but outside the view cone at the last tick.
-        /// </summary>
-        private bool monsterBehind = false;
-        /// <summary>
-        /// monsterDist at the previous tick if it was in sight then, else MaxValue. Gives the closing speed.
-        /// </summary>
-        private float seenDistBefore = float.MaxValue;
-        /// <summary>
-        /// When the flee last ran out of things to try (no hide, retreat or back-away, and no player
-        /// it can run to), else 0. Cleared the moment anything works. docs/fear.md §5
-        /// </summary>
-        private float fleeStuckSince = 0f;
-        /// <summary>
-        /// monsterDist when that clock started. The stalemate breaks if the monster closes on it.
-        /// </summary>
-        private float fleeStuckDist = float.MaxValue;
-        /// <summary>
-        /// The stalemate itself, stuck for FleeStalemateSeconds with the monster not within
-        /// FearPanicDist. The stress eases to FearStalemateStress instead of staying pinned.
-        /// </summary>
-        private bool fearStalemate = false;
-        private float fearStalemateLogAt = 0f;
-
-        /// <summary>
-        /// The hide-or-run bias (docs/fear.md §5). Multiplied when the monster is watching, and again
-        /// when it is this near, since climbing into a closet in front of it is not hiding.
-        /// </summary>
-        private const float HideSeenFactor = 0.35f;
-        private const float HideMonsterClose = 6f;
-        /// <summary>
-        /// Added to the bias when the last retreat found nowhere to run to.
-        /// </summary>
-        private const float HideNoRetreatBias = 0.3f;
-        private float fleeClearanceCheckAt = 0f;
-        private float fleeHoldLogAt = 0f;
-        /// <summary>
-        /// The last retreat found no node to run to, so hiding is worth more. docs/fear.md §5
-        /// </summary>
-        private bool fleeRetreatFailed = false;
-        private Vector3 fleeTarget = Vector3.zero;
-        private Vector3 fleeFailedTarget = Vector3.zero;
-        private float fleeFailedTargetUntil = 0f;
-        private readonly List<Vector3> fleeCandidates = [];
-        private readonly List<KeyValuePair<float, Vector3>> fleeScored = [];
-        /// <summary>
-        /// A retreat leg that starts outside this from the monster may not come back within it.
-        /// </summary>
-        private const float FleeClearance = 3f;
-        /// <summary>
-        /// A retreat node must be at least this much further from the monster than the buddy is.
-        /// </summary>
-        private const float FleeMinGain = 4f;
-        /// <summary>
-        /// Beyond this from the monster, a retreat node is no safer for being further.
-        /// </summary>
-        private const float FleeSafeDist = 15f;
-        /// <summary>
-        /// Score cost per metre from a retreat node to the player, and per metre of trip.
-        /// </summary>
-        private const float FleePlayerWeight = 0.5f;
-        private const float FleeTripWeight = 0.1f;
-        /// <summary>
-        /// Retreat nodes tried per plan, each one A*.
-        /// </summary>
-        private const int FleePickAttempts = 5;
-        private const float FleeRetryDelay = 0.5f;
-        private const float FleeHoldRetryDelay = 1.5f;
-        private const float FleeBackAwayDist = 3f;
-        private const float FleeBackAwayTime = 1f;
-
-        // Stress and state
-
-        /// <summary>
-        /// Phase 2 of SlowUpdate. That runs ahead of Update's catch and dialog early-outs,
-        /// so this guards itself against both.
-        /// </summary>
-        private void UpdateFear()
+        // ai_disable leaves a monster that does nothing, so there is nothing to cower at.
+        // docs/reference.md
+        if (!YourBuddyPlugin.ConfigFear.Value || NpcMonster.MonsterDisabled)
         {
-            if (IsDead || agent.IsBeingCaught) return;
-
-            // ai_disable leaves a monster that does nothing, so there is nothing to cower at.
-            // docs/reference.md
-            if (!YourBuddyPlugin.ConfigFear.Value || NpcMonster.MonsterDisabled)
+            // An ordered hide is not fear's to end. buddy_order hide skips the fear setting going in,
+            // so the same setting must not pull the buddy straight back out. docs/fear.md §6
+            if (Hiding && !hideOrdered && !hideAmbush)
             {
-                // An ordered hide is not fear's to end. buddy_order hide skips the fear setting going in,
-                // so the same setting must not pull the buddy straight back out. docs/fear.md §6
-                if (Hiding && !hideOrdered && !hideAmbush)
-                {
-                    ForceLeaveHidingSpot(YourBuddyPlugin.ConfigFear.Value ? "the monster is switched off" : "fear is switched off");
-                }
-
-                ResetFear();
-                return;
+                ForceLeaveHidingSpot(YourBuddyPlugin.ConfigFear.Value ? "the monster is switched off" : "fear is switched off");
             }
 
-            // Measured like AtmosphereTick, since the phase interval is not a constant anywhere.
-            float dt = fearTickAt > 0f ? Mathf.Clamp(Time.time - fearTickAt, 0f, 1f) : 0.24f;
-            fearTickAt = Time.time;
+            ResetFear();
+            return;
+        }
 
-            bool seen = false;
-            bool panic = false;
+        // Measured like AtmosphereTick, since the phase interval is not a constant anywhere.
+        float dt = fearTickAt > 0f ? Mathf.Clamp(Time.time - fearTickAt, 0f, 1f) : 0.24f;
+        fearTickAt = Time.time;
+
+        bool seen = false;
+        bool panic = false;
+        monsterInSight = false;
+        monsterBehind = false;
+        monsterDist = float.MaxValue;
+        Breathless? breathless = GameManager.Instance != null ? GameManager.Instance.Breathless : null;
+        if (breathless != null && breathless.gameObject.activeInHierarchy)
+        {
+            Vector3 monster = breathless.transform.position;
+            monsterDist = Vector3.Distance(monster, transform.position);
+            // The cloak hides it from the player, not from the buddy. docs/fear.md §2
+            if (monsterDist <= FearSightRange && MonsterInSight(breathless))
+            {
+                if (InViewCone(monster))
+                {
+                    monsterInSight = true;
+                    seen = true;
+                    panic = monsterDist <= FearPanicDist;
+                    lastMonsterPos = monster;
+                }
+                else
+                {
+                    monsterBehind = true;
+                }
+            }
+        }
+
+        // Behind shut doors it neither sees nor is seen, so the stress decays. docs/fear.md §6
+        if (hideState == HideState.Hidden)
+        {
+            if (seen || monsterBehind) hideMonsterSeenAt = Time.time;
+
+            seen = false;
+            panic = false;
             monsterInSight = false;
             monsterBehind = false;
-            monsterDist = float.MaxValue;
-            Breathless? breathless = GameManager.Instance != null ? GameManager.Instance.Breathless : null;
-            if (breathless != null && breathless.gameObject.activeInHierarchy)
-            {
-                Vector3 monster = breathless.transform.position;
-                monsterDist = Vector3.Distance(monster, transform.position);
-                // The cloak hides it from the player, not from the buddy. docs/fear.md §2
-                if (monsterDist <= FearSightRange && MonsterInSight(breathless))
-                {
-                    if (InViewCone(monster))
-                    {
-                        monsterInSight = true;
-                        seen = true;
-                        panic = monsterDist <= FearPanicDist;
-                        lastMonsterPos = monster;
-                    }
-                    else
-                    {
-                        monsterBehind = true;
-                    }
-                }
-            }
-
-            // Behind shut doors it neither sees nor is seen, so the stress decays. docs/fear.md §6
-            if (hideState == HideState.Hidden)
-            {
-                if (seen || monsterBehind) hideMonsterSeenAt = Time.time;
-
-                seen = false;
-                panic = false;
-                monsterInSight = false;
-                monsterBehind = false;
-            }
-
-            UpdateStalemate(panic);
-
-            float rate;
-            if (panic)
-            {
-                rate = 0f;
-                stress = FearStressCap;
-            }
-            else if (seen && fearStalemate)
-            {
-                // It has run as far as it can and the monster is still watching. Rather than stand
-                // there with the stress pinned, ease back to Alert. It still holds back from walking
-                // at the monster. docs/fear.md §5
-                rate = stress > FearStalemateStress ? -FearDecayRate : 0f;
-            }
-            else if (seen)
-            {
-                float closeness = 1f - Mathf.Clamp01((monsterDist - FearPanicDist) / (FearSightRange - FearPanicDist));
-                float closing = seenDistBefore < float.MaxValue && dt > 0f ? (seenDistBefore - monsterDist) / dt : 0f;
-                float approach = Mathf.Clamp01(closing / FearApproachSpeed);
-                rate = FearStressRate * (1f + FearProximityGain * closeness) * (1f + FearApproachGain * approach);
-            }
-            else
-            {
-                rate = -FearDecayRate;
-            }
-
-            stress = Mathf.Clamp(stress + rate * dt, 0f, FearStressCap);
-            // While it can still see it, the stalemate settles at Alert rather than decaying to Calm.
-            if (seen && fearStalemate) stress = Mathf.Max(stress, FearStalemateStress);
-
-            seenDistBefore = seen ? monsterDist : float.MaxValue;
-
-            SetFearState(NextFearState(panic), panic, seen);
-            TraceFear(rate);
-
-            if (fearState == FearState.Scared)
-            {
-                // A level, not an edge, so a flee held back by the dialog starts once it closes. Floating,
-                // there are no nodes to run along, so it keeps with you. docs/eva.md#7-floating
-                if (mode != BuddyMode.Flee)
-                {
-                    if (!InDialog && !agent.Floating) StartFlee(panic);
-                }
-                else if (panic && fleePhase != FleePhase.Retreat && Time.time >= fleeRetryAt)
-                {
-                    // Caught up with beside the player or while holding, so run again.
-                    TryStartRetreat();
-                }
-            }
-            else if (mode == BuddyMode.Flee && !Hiding)
-            {
-                EndFlee();
-            }
         }
 
-        /// <summary>
-        /// The flee ran out of things to try. Starts the stalemate clock, or leaves it running.
-        /// </summary>
-        private void MarkFleeStuck()
-        {
-            if (fleeStuckSince > 0f) return;
+        UpdateStalemate(panic);
 
-            fleeStuckSince = Time.time;
-            fleeStuckDist = monsterDist;
+        float rate;
+        if (panic)
+        {
+            rate = 0f;
+            stress = FearStressCap;
+        }
+        else if (seen && fearStalemate)
+        {
+            // It has run as far as it can and the monster is still watching. Rather than stand
+            // there with the stress pinned, ease back to Alert. It still holds back from walking
+            // at the monster. docs/fear.md §5
+            rate = stress > FearStalemateStress ? -FearDecayRate : 0f;
+        }
+        else if (seen)
+        {
+            float closeness = 1f - Mathf.Clamp01((monsterDist - FearPanicDist) / (FearSightRange - FearPanicDist));
+            float closing = seenDistBefore < float.MaxValue && dt > 0f ? (seenDistBefore - monsterDist) / dt : 0f;
+            float approach = Mathf.Clamp01(closing / FearApproachSpeed);
+            rate = FearStressRate * (1f + FearProximityGain * closeness) * (1f + FearApproachGain * approach);
+        }
+        else
+        {
+            rate = -FearDecayRate;
         }
 
-        /// <summary>
-        /// Something worked (a retreat, a hide, a back-away, a run to the player), so no stalemate.
-        /// </summary>
-        private void ClearFleeStuck()
-        {
-            fleeStuckSince = 0f;
-            fleeStuckDist = float.MaxValue;
-        }
+        stress = Mathf.Clamp(stress + rate * dt, 0f, FearStressCap);
+        // While it can still see it, the stalemate settles at Alert rather than decaying to Calm.
+        if (seen && fearStalemate) stress = Mathf.Max(stress, FearStalemateStress);
 
-        /// <summary>
-        /// Stuck with nowhere to go for FleeStalemateSeconds, and the monster not within
-        /// FearPanicDist, is a stalemate. It breaks the moment the monster panics the buddy or
-        /// closes FleeStalemateClosed on where it stood when the clock started, since from there the
-        /// nodes it could not use may work. docs/fear.md §5
-        /// </summary>
-        private void UpdateStalemate(bool panic)
+        seenDistBefore = seen ? monsterDist : float.MaxValue;
+
+        SetFearState(NextFearState(panic), panic, seen);
+        TraceFear(rate);
+
+        if (fearState == FearState.Scared)
         {
-            if (panic || mode != BuddyMode.Flee || Hiding)
+            // A level, not an edge, so a flee held back by the dialog starts once it closes. Floating,
+            // there are no nodes to run along, so it keeps with you. docs/eva.md#7-floating
+            if (mode != BuddyMode.Flee)
             {
-                ClearFleeStuck();
-                SetStalemate(false);
-                return;
+                if (!InDialog && !agent.Floating) StartFlee(panic);
             }
-            if (fleeStuckSince > 0f && monsterDist < fleeStuckDist - FleeStalemateClosed)
+            else if (panic && fleePhase != FleePhase.Retreat && Time.time >= fleeRetryAt)
             {
-                // It has come at the buddy since, so try everything again, frightened.
-                ClearFleeStuck();
-                SetStalemate(false);
-                return;
+                // Caught up with beside the player or while holding, so run again.
+                TryStartRetreat();
             }
-            SetStalemate(fleeStuckSince > 0f && Time.time - fleeStuckSince >= FleeStalemateSeconds);
         }
-
-        private void SetStalemate(bool next)
+        else if (mode == BuddyMode.Flee && !Hiding)
         {
-            if (next == fearStalemate) return;
-
-            fearStalemate = next;
-            if (!next || NpcLog.Level < 1 || Time.time < fearStalemateLogAt) return;
-
-            fearStalemateLogAt = Time.time + 10f;
-            YourBuddyPlugin.Log.LogInfo(
-                $"[fear] Nowhere left to run from the Breathless {monsterDist:0.0}m away for " +
-                $"{FleeStalemateSeconds:0}s - easing off, staying Alert instead of staring at it");
+            EndFlee();
         }
+    }
 
-        /// <summary>
-        /// Hysteresis on both thresholds, or the state chatters at the boundary.
-        /// </summary>
-        private FearState NextFearState(bool panic) => panic || stress >= FearScaredEnter
-            ? FearState.Scared
-            : fearState switch
-            {
-                FearState.Scared when stress >= FearAlertEnter => FearState.Scared,
-                FearState.Scared or FearState.Alert => stress < FearAlertExit ? FearState.Calm : FearState.Alert,
-                _ => stress >= FearAlertEnter ? FearState.Alert : FearState.Calm,
-            };
+    /// <summary>
+    /// The flee ran out of things to try. Starts the stalemate clock, or leaves it running.
+    /// </summary>
+    private void MarkFleeStuck()
+    {
+        if (fleeStuckSince > 0f) return;
 
-        private void SetFearState(FearState next, bool panic, bool seen)
+        fleeStuckSince = Time.time;
+        fleeStuckDist = monsterDist;
+    }
+
+    /// <summary>
+    /// Something worked (a retreat, a hide, a back-away, a run to the player), so no stalemate.
+    /// </summary>
+    private void ClearFleeStuck()
+    {
+        fleeStuckSince = 0f;
+        fleeStuckDist = float.MaxValue;
+    }
+
+    /// <summary>
+    /// Stuck with nowhere to go for FleeStalemateSeconds, and the monster not within
+    /// FearPanicDist, is a stalemate. It breaks the moment the monster panics the buddy or
+    /// closes FleeStalemateClosed on where it stood when the clock started, since from there the
+    /// nodes it could not use may work. docs/fear.md §5
+    /// </summary>
+    private void UpdateStalemate(bool panic)
+    {
+        if (panic || mode != BuddyMode.Flee || Hiding)
         {
-            if (next == fearState) return;
-
-            FearState was = fearState;
-            fearState = next;
-            if (NpcLog.Level < 1) return;
-
-            string why = panic ? $"the Breathless is {monsterDist:0.0}m away (panic under {FearPanicDist:0.0}m)"
-                : seen ? $"the Breathless in sight {monsterDist:0.0}m away"
-                : "it is out of sight";
-            YourBuddyPlugin.Log.LogInfo($"[fear] {was} -> {next}: stress {stress:0.00}, {why}");
-        }
-
-        /// <summary>
-        /// Once a second while there is anything to report. docs/logging.md
-        /// </summary>
-        private void TraceFear(float rate)
-        {
-            if (NpcLog.Level < 2 || Time.time < fearTraceAt) return;
-
-            if (stress <= 0f && !monsterInSight && !monsterBehind) return;
-
-            fearTraceAt = Time.time + 1f;
-            string sight = monsterInSight ? $"in sight {monsterDist:0.0}m"
-                : monsterBehind ? $"clear line but behind it, {monsterDist:0.0}m"
-                : monsterDist < float.MaxValue ? $"not in sight, {monsterDist:0.0}m" : "no monster";
-            YourBuddyPlugin.Log.LogInfo(
-                $"[fear] stress {stress:0.00} ({rate:+0.00;-0.00}/s) {fearState}: {sight}, mode {mode}" +
-                (mode == BuddyMode.Flee ? $" ({fleePhase})" : ""));
-        }
-
-        /// <summary>
-        /// From the buddy's eye to the point the monster casts its own sight from, then to
-        /// its origin; either line clear is enough. npc-core:docs/invariants.md#sight-stops-at-a-shut-door
-        /// </summary>
-        private bool MonsterInSight(Breathless breathless)
-        {
-            Vector3 eye = agent.GroundPos(FearEyeHeight);
-            Transform body = breathless.transform;
-            Transform? point = GameInternals.BreathlessControllerAccess.RaycastPoint(breathless.Controller);
-            Gate? shut = null;
-            if (point != null && NavProbe.CanSee(eye, point.position, body, out shut)) return true;
-
-            if (NavProbe.CanSee(eye, body.position, body, out Gate? shutToBody)) return true;
-
-            LogBehindShutGate(shut != null ? shut : shutToBody);
-            return false;
-        }
-
-        /// <summary>
-        /// Calm, only what is in front of it is noticed; once aware it keeps track all round, and
-        /// within FearPanicDist it is felt from any side. docs/fear.md §2
-        /// </summary>
-        private bool InViewCone(Vector3 monster)
-        {
-            if (fearState != FearState.Calm || monsterDist <= FearPanicDist) return true;
-
-            Vector3 toMonster = monster - transform.position;
-            toMonster.y = 0f;
-            Vector3 facing = transform.forward;
-            facing.y = 0f;
-            if (toMonster.sqrMagnitude < 0.0001f || facing.sqrMagnitude < 0.0001f) return true;
-
-            return Vector3.Dot(facing.normalized, toMonster.normalized) >= FearViewCos;
-        }
-
-        /// <summary>
-        /// The closed-door check of docs/fear.md §6. The pass is this line with no stress.
-        /// </summary>
-        private void LogBehindShutGate(Gate? gate)
-        {
-            if (gate == null || NpcLog.Level < 2 || Time.time < fearGateLogAt) return;
-
-            fearGateLogAt = Time.time + 5f;
-            YourBuddyPlugin.Log.LogInfo(
-                $"[fear] The Breathless {monsterDist:0.0}m away is behind shut gate '{gate.gameObject.name}' - not in sight");
-        }
-
-        /// <summary>
-        /// Fear or the monster's AI is switched off. Calm at once and hand the buddy back.
-        /// </summary>
-        private void ResetFear()
-        {
-            stress = 0f;
-            fearTickAt = 0f;
             ClearFleeStuck();
-            fearStalemate = false;
-            monsterInSight = false;
-            monsterBehind = false;
-            seenDistBefore = float.MaxValue;
-            monsterDist = float.MaxValue;
-            if (fearState != FearState.Calm)
+            SetStalemate(false);
+            return;
+        }
+        if (fleeStuckSince > 0f && monsterDist < fleeStuckDist - FleeStalemateClosed)
+        {
+            // It has come at the buddy since, so try everything again, frightened.
+            ClearFleeStuck();
+            SetStalemate(false);
+            return;
+        }
+        SetStalemate(fleeStuckSince > 0f && Time.time - fleeStuckSince >= FleeStalemateSeconds);
+    }
+
+    private void SetStalemate(bool next)
+    {
+        if (next == fearStalemate) return;
+
+        fearStalemate = next;
+        if (!next || NpcLog.Level < 1 || Time.time < fearStalemateLogAt) return;
+
+        fearStalemateLogAt = Time.time + 10f;
+        YourBuddyPlugin.Log.LogInfo(
+            $"[fear] Nowhere left to run from the Breathless {monsterDist:0.0}m away for " +
+            $"{FleeStalemateSeconds:0}s - easing off, staying Alert instead of staring at it");
+    }
+
+    /// <summary>
+    /// Hysteresis on both thresholds, or the state chatters at the boundary.
+    /// </summary>
+    private FearState NextFearState(bool panic) => panic || stress >= FearScaredEnter
+        ? FearState.Scared
+        : fearState switch
+        {
+            FearState.Scared when stress >= FearAlertEnter => FearState.Scared,
+            FearState.Scared or FearState.Alert => stress < FearAlertExit ? FearState.Calm : FearState.Alert,
+            _ => stress >= FearAlertEnter ? FearState.Alert : FearState.Calm,
+        };
+
+    private void SetFearState(FearState next, bool panic, bool seen)
+    {
+        if (next == fearState) return;
+
+        FearState was = fearState;
+        fearState = next;
+        if (NpcLog.Level < 1) return;
+
+        string why = panic ? $"the Breathless is {monsterDist:0.0}m away (panic under {FearPanicDist:0.0}m)"
+            : seen ? $"the Breathless in sight {monsterDist:0.0}m away"
+            : "it is out of sight";
+        YourBuddyPlugin.Log.LogInfo($"[fear] {was} -> {next}: stress {stress:0.00}, {why}");
+    }
+
+    /// <summary>
+    /// Once a second while there is anything to report. docs/logging.md
+    /// </summary>
+    private void TraceFear(float rate)
+    {
+        if (NpcLog.Level < 2 || Time.time < fearTraceAt) return;
+
+        if (stress <= 0f && !monsterInSight && !monsterBehind) return;
+
+        fearTraceAt = Time.time + 1f;
+        string sight = monsterInSight ? $"in sight {monsterDist:0.0}m"
+            : monsterBehind ? $"clear line but behind it, {monsterDist:0.0}m"
+            : monsterDist < float.MaxValue ? $"not in sight, {monsterDist:0.0}m" : "no monster";
+        YourBuddyPlugin.Log.LogInfo(
+            $"[fear] stress {stress:0.00} ({rate:+0.00;-0.00}/s) {fearState}: {sight}, mode {mode}" +
+            (mode == BuddyMode.Flee ? $" ({fleePhase})" : ""));
+    }
+
+    /// <summary>
+    /// From the buddy's eye to the point the monster casts its own sight from, then to
+    /// its origin; either line clear is enough. npc-core:docs/invariants.md#sight-stops-at-a-shut-door
+    /// </summary>
+    private bool MonsterInSight(Breathless breathless)
+    {
+        Vector3 eye = agent.GroundPos(FearEyeHeight);
+        Transform body = breathless.transform;
+        Transform? point = GameInternals.BreathlessControllerAccess.RaycastPoint(breathless.Controller);
+        Gate? shut = null;
+        if (point != null && NavProbe.CanSee(eye, point.position, body, out shut)) return true;
+
+        if (NavProbe.CanSee(eye, body.position, body, out Gate? shutToBody)) return true;
+
+        LogBehindShutGate(shut != null ? shut : shutToBody);
+        return false;
+    }
+
+    /// <summary>
+    /// Calm, only what is in front of it is noticed; once aware it keeps track all round, and
+    /// within FearPanicDist it is felt from any side. docs/fear.md §2
+    /// </summary>
+    private bool InViewCone(Vector3 monster)
+    {
+        if (fearState != FearState.Calm || monsterDist <= FearPanicDist) return true;
+
+        Vector3 toMonster = monster - transform.position;
+        toMonster.y = 0f;
+        Vector3 facing = transform.forward;
+        facing.y = 0f;
+        if (toMonster.sqrMagnitude < 0.0001f || facing.sqrMagnitude < 0.0001f) return true;
+
+        return Vector3.Dot(facing.normalized, toMonster.normalized) >= FearViewCos;
+    }
+
+    /// <summary>
+    /// The closed-door check of docs/fear.md §6. The pass is this line with no stress.
+    /// </summary>
+    private void LogBehindShutGate(Gate? gate)
+    {
+        if (gate == null || NpcLog.Level < 2 || Time.time < fearGateLogAt) return;
+
+        fearGateLogAt = Time.time + 5f;
+        YourBuddyPlugin.Log.LogInfo(
+            $"[fear] The Breathless {monsterDist:0.0}m away is behind shut gate '{gate.gameObject.name}' - not in sight");
+    }
+
+    /// <summary>
+    /// Fear or the monster's AI is switched off. Calm at once and hand the buddy back.
+    /// </summary>
+    private void ResetFear()
+    {
+        stress = 0f;
+        fearTickAt = 0f;
+        ClearFleeStuck();
+        fearStalemate = false;
+        monsterInSight = false;
+        monsterBehind = false;
+        seenDistBefore = float.MaxValue;
+        monsterDist = float.MaxValue;
+        if (fearState != FearState.Calm)
+        {
+            YourBuddyPlugin.Log.LogInfo("[fear] " + fearState + " -> Calm: fear is switched off");
+            fearState = FearState.Calm;
+        }
+        if (mode == BuddyMode.Flee) EndFlee();
+    }
+
+    /// <summary>
+    /// For the HUD.
+    /// </summary>
+    private string DescribeFear()
+    {
+        StringBuilder text = new();
+        text.Append(fearState)
+            .Append(", stress ")
+            .Append(stress.ToString("0.0", CultureInfo.CurrentCulture))
+            .Append('/')
+            .Append(FearStressCap.ToString("0", CultureInfo.CurrentCulture));
+        if (monsterInSight) text.Append(", in sight ").Append(monsterDist.ToString("0.0", CultureInfo.CurrentCulture)).Append('m');
+        else if (monsterBehind) text.Append(", behind it ").Append(monsterDist.ToString("0.0", CultureInfo.CurrentCulture)).Append('m');
+
+        if (mode == BuddyMode.Flee) text.Append(" [").Append(fleePhase).Append(']');
+        if (fearStalemate) text.Append(", stalemate");
+        if (Hiding) text.Append(", ").Append(DescribeHide());
+
+        return text.ToString();
+    }
+
+    // Alert, holding back
+
+    /// <summary>
+    /// When Alert or Scared, no step is taken within 60 degrees of the monster's bearing while
+    /// near it. A retreat is exempt, since its plan was chosen to keep clear of it.
+    /// </summary>
+    private Vector3 HoldBackFromMonster(Vector3 desired, ref bool wantMove)
+    {
+        if (!wantMove || fearState == FearState.Calm) return desired;
+
+        // A retreat's plan, and a hide's, were both chosen to keep clear of it.
+        if (mode == BuddyMode.Flee && fleePhase is FleePhase.Retreat or FleePhase.Hide) return desired;
+
+        Vector3 toMonster = lastMonsterPos - transform.position;
+        float range = toMonster.magnitude;
+        if (range > FearRestraintDist) return desired;
+
+        toMonster.y = 0f;
+        Vector3 heading = new(desired.x, 0f, desired.z);
+        if (toMonster.sqrMagnitude < 0.0001f || heading.sqrMagnitude < 0.0001f) return desired;
+
+        if (Vector3.Dot(heading.normalized, toMonster.normalized) < FearRestraintCos) return desired;
+
+        wantMove = false;
+        // A hold that can last must say so. docs/logging.md §4
+        if (NpcLog.Level >= 1 && Time.time >= fearHoldLogAt)
+        {
+            fearHoldLogAt = Time.time + 5f;
+            YourBuddyPlugin.Log.LogInfo(
+                $"[fear] {fearState}: not walking toward the Breathless {range:0.0}m away - holding ({mode})");
+        }
+        return Vector3.zero;
+    }
+
+    // Scared, the Flee mode
+
+    /// <summary>
+    /// Scared. Remember what to go back to, then run. docs/fear.md
+    /// </summary>
+    private void StartFlee(bool panic)
+    {
+        modeBeforeFlee = mode;
+        ClearFleeStuck();
+        fearStalemate = false;
+        SetMode(BuddyMode.Flee);
+        // Already on the way into a closet, or in one. That is the flee. docs/fear.md §6
+        if (Hiding)
+        {
+            hideFromFear = true;
+            // An ambush hide is a fear hide now. docs/anomalies.md#closetambush
+            hideAmbush = false;
+            fleePhase = FleePhase.Hide;
+            YourBuddyPlugin.Log.LogInfo($"[fear] Fleeing the Breathless into {hideName}, then back to {modeBeforeFlee}");
+            return;
+        }
+        // A step-off already under way may lead toward the monster.
+        agent.CancelStepOff();
+        fleeRetreatFailed = false;
+        fleePhase = FleePhase.Retreat;
+        YourBuddyPlugin.Log.LogInfo(
+            $"[fear] Fleeing the Breathless {Vector3.Distance(lastMonsterPos, transform.position):0.0}m away " +
+            $"({(panic ? "too close" : "watched it too long")}), then back to {modeBeforeFlee}");
+        TryStartRetreat();
+    }
+
+    /// <summary>
+    /// Below Alert again. Resume what the flee interrupted, or what was ordered since.
+    /// A goto is planned afresh from here. docs/invariants.md#fear-owns-the-buddy
+    /// </summary>
+    private void EndFlee()
+    {
+        BuddyMode resume = modeBeforeFlee;
+        ClearFleeStuck();
+        fearStalemate = false;
+        agent.CancelStepOff();
+        decideAt = 0f;
+        if (resume == BuddyMode.Route)
+        {
+            NavPath? plan = NavGraph.FindPath(agent.FloorUnderNpc(), routeGoal);
+            if (plan is { Count: > 0 })
             {
-                YourBuddyPlugin.Log.LogInfo("[fear] " + fearState + " -> Calm: fear is switched off");
-                fearState = FearState.Calm;
+                StartRoute(plan.Value, routeGoal);
+                YourBuddyPlugin.Log.LogInfo($"[fear] Calmer ({fearState}) - walking on to {routeGoal:0.0}");
+                return;
             }
-            if (mode == BuddyMode.Flee) EndFlee();
+            YourBuddyPlugin.Log.LogInfo($"[fear] Calmer ({fearState}), but there is no way on to {routeGoal:0.0} - following");
+            if (orderedMode == BuddyMode.Route) orderedMode = null;
+
+            resume = BuddyMode.Follow;
+        }
+        if (resume is BuddyMode.Flee or BuddyMode.Dead) resume = BuddyMode.Follow;
+
+        SetMode(resume);
+        YourBuddyPlugin.Log.LogInfo($"[fear] Calmer ({fearState}) - back to {resume}");
+    }
+
+    /// <summary>
+    /// Walks the retreat plan, then runs to the player, or holds facing the monster when
+    /// neither is possible. Never ends itself; UpdateFear does.
+    /// </summary>
+    private Vector3 UpdateFlee(Player? player, out bool wantMove)
+    {
+        wantMove = false;
+
+        // The back-away, and a doorway step-out. npc-core:docs/invariants.md#step-off-applies-in-every-mode
+        if (agent.TryStepOff(out Vector3 stepOff))
+        {
+            wantMove = true;
+            return stepOff * FleeSpeedFactor;
         }
 
-        /// <summary>
-        /// For the HUD.
-        /// </summary>
-        private string DescribeFear()
+        if (fleePhase == FleePhase.ToPlayer)
         {
-            StringBuilder text = new();
-            text.Append(fearState)
-                .Append(", stress ")
-                .Append(stress.ToString("0.0", CultureInfo.CurrentCulture))
-                .Append('/')
-                .Append(FearStressCap.ToString("0", CultureInfo.CurrentCulture));
-            if (monsterInSight) text.Append(", in sight ").Append(monsterDist.ToString("0.0", CultureInfo.CurrentCulture)).Append('m');
-            else if (monsterBehind) text.Append(", behind it ").Append(monsterDist.ToString("0.0", CultureInfo.CurrentCulture)).Append('m');
+            // Running to a player standing beside the monster is running at the monster.
+            if (player != null && player.Controller != null &&
+                (player.Controller.CachedTransform.position - lastMonsterPos).sqrMagnitude <
+                (FleeClearance + FearPanicDist) * (FleeClearance + FearPanicDist))
+            {
+                // Standing here is not a plan either, so it counts toward the stalemate.
+                agent.ClearMoveTarget();
+                MarkFleeStuck();
+                return Vector3.zero;
+            }
+            Vector3 toPlayer = UpdateFollow(player, out wantMove) * FleeSpeedFactor;
+            // Standing beside the player with the monster still in view is a stalemate too.
+            // The run is over and the flee can do nothing more.
+            if (wantMove) ClearFleeStuck();
+            else MarkFleeStuck();
 
-            if (mode == BuddyMode.Flee) text.Append(" [").Append(fleePhase).Append(']');
-            if (fearStalemate) text.Append(", stalemate");
-            if (Hiding) text.Append(", ").Append(DescribeHide());
-
-            return text.ToString();
+            return toPlayer;
         }
 
-        // Alert, holding back
-
-        /// <summary>
-        /// When Alert or Scared, no step is taken within 60 degrees of the monster's bearing while
-        /// near it. A retreat is exempt, since its plan was chosen to keep clear of it.
-        /// </summary>
-        private Vector3 HoldBackFromMonster(Vector3 desired, ref bool wantMove)
+        if (fleePhase == FleePhase.Hold || !agent.HasPlanLeft)
         {
-            if (!wantMove || fearState == FearState.Calm) return desired;
+            agent.ClearMoveTarget();
+            if (Time.time >= fleeRetryAt) TryStartRetreat();
 
-            // A retreat's plan, and a hide's, were both chosen to keep clear of it.
-            if (mode == BuddyMode.Flee && fleePhase is FleePhase.Retreat or FleePhase.Hide) return desired;
-
-            Vector3 toMonster = lastMonsterPos - transform.position;
-            float range = toMonster.magnitude;
-            if (range > FearRestraintDist) return desired;
-
-            toMonster.y = 0f;
-            Vector3 heading = new(desired.x, 0f, desired.z);
-            if (toMonster.sqrMagnitude < 0.0001f || heading.sqrMagnitude < 0.0001f) return desired;
-
-            if (Vector3.Dot(heading.normalized, toMonster.normalized) < FearRestraintCos) return desired;
-
-            wantMove = false;
-            // A hold that can last must say so. docs/logging.md §4
-            if (NpcLog.Level >= 1 && Time.time >= fearHoldLogAt)
-            {
-                fearHoldLogAt = Time.time + 5f;
-                YourBuddyPlugin.Log.LogInfo(
-                    $"[fear] {fearState}: not walking toward the Breathless {range:0.0}m away - holding ({mode})");
-            }
             return Vector3.zero;
         }
 
-        // Scared, the Flee mode
-
-        /// <summary>
-        /// Scared. Remember what to go back to, then run. docs/fear.md
-        /// </summary>
-        private void StartFlee(bool panic)
+        agent.AdvancePlan();
+        if (!agent.HasPlanLeft)
         {
-            modeBeforeFlee = mode;
-            ClearFleeStuck();
-            fearStalemate = false;
-            SetMode(BuddyMode.Flee);
-            // Already on the way into a closet, or in one. That is the flee. docs/fear.md §6
-            if (Hiding)
+            agent.DropPlan();
+            agent.ClearMoveTarget();
+            fleePhase = FleePhase.ToPlayer;
+            YourBuddyPlugin.Log.LogInfo($"[fear] Got away to {fleeTarget:0.0} - making for the player");
+            return Vector3.zero;
+        }
+
+        // npc-core:docs/invariants.md#give-up-per-waypoint
+        if (agent.WaypointOverdue(out float budget))
+        {
+            AbandonRetreat($"waypoint {agent.PlanIndex + 1} not reached in {budget:0}s");
+            return Vector3.zero;
+        }
+
+        // npc-core:docs/invariants.md#off-the-flight-is-off-the-plan
+        if (agent.HasLeftStairLeg(out _, out _))
+        {
+            AbandonRetreat("it left the stair leg");
+            return Vector3.zero;
+        }
+
+        // The monster moves; a plan clear of where it was may not be clear of where it is.
+        if (Time.time >= fleeClearanceCheckAt)
+        {
+            fleeClearanceCheckAt = Time.time + 0.5f;
+            // HasPlanLeft checked the plan.
+            if (!PlanKeepsClear(agent.Plan!.Value, agent.PlanIndex))
             {
-                hideFromFear = true;
-                // An ambush hide is a fear hide now. docs/anomalies.md#closetambush
-                hideAmbush = false;
-                fleePhase = FleePhase.Hide;
-                YourBuddyPlugin.Log.LogInfo($"[fear] Fleeing the Breathless into {hideName}, then back to {modeBeforeFlee}");
-                return;
+                AbandonRetreat("the Breathless is in the way now");
+                return Vector3.zero;
             }
-            // A step-off already under way may lead toward the monster.
-            agent.CancelStepOff();
+        }
+
+        return agent.HeadAlongPlan(agent.WalkSpeed * FleeSpeedFactor, out wantMove);
+    }
+
+    /// <summary>
+    /// A retreat plan, else a step backwards, else holding and watching. Any plan already there
+    /// (the run to the player is Follow's) is not a retreat.
+    /// </summary>
+    private void TryStartRetreat()
+    {
+        agent.DropPlan();
+        fleeRetryAt = Time.time + FleeRetryDelay;
+        // Hide or run, weighed rather than always the same. docs/fear.md §5
+        bool hideFirst = !Hiding && PreferHide();
+        if (hideFirst && TryStartHide(true, out _))
+        {
+            ClearFleeStuck();
+            return;
+        }
+
+        if (TryPlanRetreat())
+        {
             fleeRetreatFailed = false;
             fleePhase = FleePhase.Retreat;
-            YourBuddyPlugin.Log.LogInfo(
-                $"[fear] Fleeing the Breathless {Vector3.Distance(lastMonsterPos, transform.position):0.0}m away " +
-                $"({(panic ? "too close" : "watched it too long")}), then back to {modeBeforeFlee}");
-            TryStartRetreat();
-        }
-
-        /// <summary>
-        /// Below Alert again. Resume what the flee interrupted, or what was ordered since.
-        /// A goto is planned afresh from here. docs/invariants.md#fear-owns-the-buddy
-        /// </summary>
-        private void EndFlee()
-        {
-            BuddyMode resume = modeBeforeFlee;
             ClearFleeStuck();
-            fearStalemate = false;
-            agent.CancelStepOff();
-            decideAt = 0f;
-            if (resume == BuddyMode.Route)
-            {
-                NavPath? plan = NavGraph.FindPath(agent.FloorUnderNpc(), routeGoal);
-                if (plan is { Count: > 0 })
-                {
-                    StartRoute(plan.Value, routeGoal);
-                    YourBuddyPlugin.Log.LogInfo($"[fear] Calmer ({fearState}) - walking on to {routeGoal:0.0}");
-                    return;
-                }
-                YourBuddyPlugin.Log.LogInfo($"[fear] Calmer ({fearState}), but there is no way on to {routeGoal:0.0} - following");
-                if (orderedMode == BuddyMode.Route) orderedMode = null;
-
-                resume = BuddyMode.Follow;
-            }
-            if (resume is BuddyMode.Flee or BuddyMode.Dead) resume = BuddyMode.Follow;
-
-            SetMode(resume);
-            YourBuddyPlugin.Log.LogInfo($"[fear] Calmer ({fearState}) - back to {resume}");
+            return;
+        }
+        fleeRetreatFailed = true;
+        // Running turned out to be impossible after all, and a closet beats standing here.
+        if (!hideFirst && !Hiding && TryStartHide(true, out _))
+        {
+            ClearFleeStuck();
+            return;
         }
 
-        /// <summary>
-        /// Walks the retreat plan, then runs to the player, or holds facing the monster when
-        /// neither is possible. Never ends itself; UpdateFear does.
-        /// </summary>
-        private Vector3 UpdateFlee(Player? player, out bool wantMove)
+        if (TryBackAway())
         {
-            wantMove = false;
-
-            // The back-away, and a doorway step-out. npc-core:docs/invariants.md#step-off-applies-in-every-mode
-            if (agent.TryStepOff(out Vector3 stepOff))
-            {
-                wantMove = true;
-                return stepOff * FleeSpeedFactor;
-            }
-
-            if (fleePhase == FleePhase.ToPlayer)
-            {
-                // Running to a player standing beside the monster is running at the monster.
-                if (player != null && player.Controller != null &&
-                    (player.Controller.CachedTransform.position - lastMonsterPos).sqrMagnitude <
-                    (FleeClearance + FearPanicDist) * (FleeClearance + FearPanicDist))
-                {
-                    // Standing here is not a plan either, so it counts toward the stalemate.
-                    agent.ClearMoveTarget();
-                    MarkFleeStuck();
-                    return Vector3.zero;
-                }
-                Vector3 toPlayer = UpdateFollow(player, out wantMove) * FleeSpeedFactor;
-                // Standing beside the player with the monster still in view is a stalemate too.
-                // The run is over and the flee can do nothing more.
-                if (wantMove) ClearFleeStuck();
-                else MarkFleeStuck();
-
-                return toPlayer;
-            }
-
-            if (fleePhase == FleePhase.Hold || !agent.HasPlanLeft)
-            {
-                agent.ClearMoveTarget();
-                if (Time.time >= fleeRetryAt) TryStartRetreat();
-
-                return Vector3.zero;
-            }
-
-            agent.AdvancePlan();
-            if (!agent.HasPlanLeft)
-            {
-                agent.DropPlan();
-                agent.ClearMoveTarget();
-                fleePhase = FleePhase.ToPlayer;
-                YourBuddyPlugin.Log.LogInfo($"[fear] Got away to {fleeTarget:0.0} - making for the player");
-                return Vector3.zero;
-            }
-
-            // npc-core:docs/invariants.md#give-up-per-waypoint
-            if (agent.WaypointOverdue(out float budget))
-            {
-                AbandonRetreat($"waypoint {agent.PlanIndex + 1} not reached in {budget:0}s");
-                return Vector3.zero;
-            }
-
-            // npc-core:docs/invariants.md#off-the-flight-is-off-the-plan
-            if (agent.HasLeftStairLeg(out _, out _))
-            {
-                AbandonRetreat("it left the stair leg");
-                return Vector3.zero;
-            }
-
-            // The monster moves; a plan clear of where it was may not be clear of where it is.
-            if (Time.time >= fleeClearanceCheckAt)
-            {
-                fleeClearanceCheckAt = Time.time + 0.5f;
-                // HasPlanLeft checked the plan.
-                if (!PlanKeepsClear(agent.Plan!.Value, agent.PlanIndex))
-                {
-                    AbandonRetreat("the Breathless is in the way now");
-                    return Vector3.zero;
-                }
-            }
-
-            return agent.HeadAlongPlan(agent.WalkSpeed * FleeSpeedFactor, out wantMove);
-        }
-
-        /// <summary>
-        /// A retreat plan, else a step backwards, else holding and watching. Any plan already there
-        /// (the run to the player is Follow's) is not a retreat.
-        /// </summary>
-        private void TryStartRetreat()
-        {
-            agent.DropPlan();
-            fleeRetryAt = Time.time + FleeRetryDelay;
-            // Hide or run, weighed rather than always the same. docs/fear.md §5
-            bool hideFirst = !Hiding && PreferHide();
-            if (hideFirst && TryStartHide(true, out _))
-            {
-                ClearFleeStuck();
-                return;
-            }
-
-            if (TryPlanRetreat())
-            {
-                fleeRetreatFailed = false;
-                fleePhase = FleePhase.Retreat;
-                ClearFleeStuck();
-                return;
-            }
-            fleeRetreatFailed = true;
-            // Running turned out to be impossible after all, and a closet beats standing here.
-            if (!hideFirst && !Hiding && TryStartHide(true, out _))
-            {
-                ClearFleeStuck();
-                return;
-            }
-
-            if (TryBackAway())
-            {
-                fleePhase = FleePhase.Retreat;
-                ClearFleeStuck();
-                return;
-            }
-
-            fleePhase = FleePhase.Hold;
-            agent.ClearMoveTarget();
-            MarkFleeStuck();
-            fleeRetryAt = Time.time + FleeHoldRetryDelay;
-            if (Time.time < fleeHoldLogAt) return;
-
-            fleeHoldLogAt = Time.time + 5f;
-            YourBuddyPlugin.Log.LogInfo(
-                $"[fear] Nowhere to run from the Breathless {Vector3.Distance(lastMonsterPos, transform.position):0.0}m away - " +
-                "holding and watching it");
-        }
-
-        private void AbandonRetreat(string why)
-        {
-            if (agent.Plan != null)
-            {
-                YourBuddyPlugin.Log.LogInfo($"[fear] Dropping the retreat to {fleeTarget:0.0}: {why}");
-                fleeFailedTarget = fleeTarget;
-                fleeFailedTargetUntil = Time.time + 8f;
-            }
-            agent.DropPlan();
-            agent.ClearMoveTarget();
             fleePhase = FleePhase.Retreat;
-            fleeRetryAt = Time.time + FleeRetryDelay;
+            ClearFleeStuck();
+            return;
         }
 
-        /// <summary>
-        /// Whether to try a hiding spot before running this time. A coin weighted by FleeHideBias,
-        /// lower while the monster is watching or too near to shut the doors in time, higher when the
-        /// last retreat found nowhere to go. docs/fear.md §5
-        /// </summary>
-        private bool PreferHide()
-        {
-            if (!YourBuddyPlugin.ConfigHideInClosets.Value) return false;
+        fleePhase = FleePhase.Hold;
+        agent.ClearMoveTarget();
+        MarkFleeStuck();
+        fleeRetryAt = Time.time + FleeHoldRetryDelay;
+        if (Time.time < fleeHoldLogAt) return;
 
-            float bias = Mathf.Clamp01(YourBuddyPlugin.ConfigFleeHideBias.Value);
-            string why = "";
-            if (monsterInSight)
-            {
-                bias *= HideSeenFactor;
-                why = ", it is watching me";
-            }
-            if (monsterDist <= HideMonsterClose)
-            {
-                bias *= 0.5f;
-                why += $", it is only {monsterDist:0.0}m away";
-            }
-            if (fleeRetreatFailed)
-            {
-                bias += HideNoRetreatBias;
-                why += ", there was nowhere to run last time";
-            }
-            bias = Mathf.Clamp01(bias);
-            bool hide = Random.value < bias;
-            if (NpcLog.Level >= 2)
-            {
-                YourBuddyPlugin.Log.LogInfo($"[fear] Choosing to {(hide ? "hide" : "run")} (hide chance {bias:0.00}{why})");
-            }
-            return hide;
+        fleeHoldLogAt = Time.time + 5f;
+        YourBuddyPlugin.Log.LogInfo(
+            $"[fear] Nowhere to run from the Breathless {Vector3.Distance(lastMonsterPos, transform.position):0.0}m away - " +
+            "holding and watching it");
+    }
+
+    private void AbandonRetreat(string why)
+    {
+        if (agent.Plan != null)
+        {
+            YourBuddyPlugin.Log.LogInfo($"[fear] Dropping the retreat to {fleeTarget:0.0}: {why}");
+            fleeFailedTarget = fleeTarget;
+            fleeFailedTargetUntil = Time.time + 8f;
         }
+        agent.DropPlan();
+        agent.ClearMoveTarget();
+        fleePhase = FleePhase.Retreat;
+        fleeRetryAt = Time.time + FleeRetryDelay;
+    }
 
-        /// <summary>
-        /// Scores every active node (far enough from the monster, near the player, a short trip),
-        /// then plans to the best few. docs/fear.md
-        /// </summary>
-        private bool TryPlanRetreat()
+    /// <summary>
+    /// Whether to try a hiding spot before running this time. A coin weighted by FleeHideBias,
+    /// lower while the monster is watching or too near to shut the doors in time, higher when the
+    /// last retreat found nowhere to go. docs/fear.md §5
+    /// </summary>
+    private bool PreferHide()
+    {
+        if (!YourBuddyPlugin.ConfigHideInClosets.Value) return false;
+
+        float bias = Mathf.Clamp01(YourBuddyPlugin.ConfigFleeHideBias.Value);
+        string why = "";
+        if (monsterInSight)
         {
-            NavGraph.CollectActiveNodes(fleeCandidates);
-            if (fleeCandidates.Count == 0) return false;
-
-            Vector3 here = transform.position;
-            float fromMonster = Vector3.Distance(here, lastMonsterPos);
-            Player? player = NpcPlayer.Pilot;
-            bool toPlayer = player != null && player.Controller != null && !NpcAgent.IsPlayerInSpace(player);
-            // toPlayer implies player and its Controller are non-null.
-            Vector3 playerPos = toPlayer ? player!.Controller!.CachedTransform.position : Vector3.zero;
-
-            fleeScored.Clear();
-            foreach (Vector3 node in fleeCandidates)
-            {
-                float away = Vector3.Distance(node, lastMonsterPos);
-                if (away < fromMonster + FleeMinGain) continue;
-
-                if (Time.time < fleeFailedTargetUntil && (node - fleeFailedTarget).sqrMagnitude < 0.25f) continue;
-
-                float score = Mathf.Min(away, FleeSafeDist) - FleeTripWeight * Vector3.Distance(here, node) -
-                              (toPlayer ? FleePlayerWeight * Vector3.Distance(node, playerPos) : 0f);
-                fleeScored.Add(new KeyValuePair<float, Vector3>(score, node));
-            }
-            fleeScored.Sort((a, b) => b.Key.CompareTo(a.Key));
-
-            Vector3 start = agent.FloorUnderNpc();
-            int tried = 0;
-            int unroutable = 0;
-            foreach (KeyValuePair<float, Vector3> candidate in fleeScored)
-            {
-                if (tried++ >= FleePickAttempts) break;
-
-                NavPath? plan = NavGraph.FindPath(start, candidate.Value);
-                if (plan is not { Count: > 0 })
-                {
-                    unroutable++;
-                    continue;
-                }
-                if (!PlanKeepsClear(plan.Value, 0)) continue;
-
-                agent.CommitPlan(plan.Value, false);
-                fleeTarget = candidate.Value;
-                fleeClearanceCheckAt = Time.time + 0.5f;
-                YourBuddyPlugin.Log.LogInfo(
-                    $"[fear] Retreating to {fleeTarget:0.0}: {Vector3.Distance(fleeTarget, lastMonsterPos):0.0}m from the Breathless " +
-                    $"(now {fromMonster:0.0}m)" +
-                    (toPlayer ? $", {Vector3.Distance(fleeTarget, playerPos):0.0}m from the player" : "") +
-                    $", {plan.Value.Count} waypoints");
-                return true;
-            }
-
-            if (NpcLog.Level >= 2)
-            {
-                YourBuddyPlugin.Log.LogInfo(
-                    $"[fear] No retreat plan: {fleeScored.Count} of {fleeCandidates.Count} nodes are {FleeMinGain:0}m+ further " +
-                    $"from the Breathless, {Mathf.Min(tried, fleeScored.Count)} tried, {unroutable} unroutable, the rest pass it");
-            }
-            return false;
+            bias *= HideSeenFactor;
+            why = ", it is watching me";
         }
-
-        /// <summary>
-        /// From where the buddy stands, no leg may take it nearer the monster than the leg
-        /// starts, nor within FleeClearance of it once it is outside that.
-        /// </summary>
-        private bool PlanKeepsClear(NavPath plan, int fromIndex)
+        if (monsterDist <= HideMonsterClose)
         {
-            Vector3 a = transform.position;
-            for (int i = fromIndex; i < plan.Count; i++)
-            {
-                Vector3 b = plan[i];
-                float allowed = Mathf.Min(FleeClearance, Vector3.Distance(a, lastMonsterPos) - 0.3f);
-                if (NavProbe.DistanceToSegment(lastMonsterPos, a, b) < allowed) return false;
+            bias *= 0.5f;
+            why += $", it is only {monsterDist:0.0}m away";
+        }
+        if (fleeRetreatFailed)
+        {
+            bias += HideNoRetreatBias;
+            why += ", there was nowhere to run last time";
+        }
+        bias = Mathf.Clamp01(bias);
+        bool hide = Random.value < bias;
+        if (NpcLog.Level >= 2)
+        {
+            YourBuddyPlugin.Log.LogInfo($"[fear] Choosing to {(hide ? "hide" : "run")} (hide chance {bias:0.00}{why})");
+        }
+        return hide;
+    }
 
-                a = b;
+    /// <summary>
+    /// Scores every active node (far enough from the monster, near the player, a short trip),
+    /// then plans to the best few. docs/fear.md
+    /// </summary>
+    private bool TryPlanRetreat()
+    {
+        NavGraph.CollectActiveNodes(fleeCandidates);
+        if (fleeCandidates.Count == 0) return false;
+
+        Vector3 here = transform.position;
+        float fromMonster = Vector3.Distance(here, lastMonsterPos);
+        Player? player = NpcPlayer.Pilot;
+        bool toPlayer = player != null && player.Controller != null && !NpcAgent.IsPlayerInSpace(player);
+        // toPlayer implies player and its Controller are non-null.
+        Vector3 playerPos = toPlayer ? player!.Controller!.CachedTransform.position : Vector3.zero;
+
+        fleeScored.Clear();
+        foreach (Vector3 node in fleeCandidates)
+        {
+            float away = Vector3.Distance(node, lastMonsterPos);
+            if (away < fromMonster + FleeMinGain) continue;
+
+            if (Time.time < fleeFailedTargetUntil && (node - fleeFailedTarget).sqrMagnitude < 0.25f) continue;
+
+            float score = Mathf.Min(away, FleeSafeDist) - FleeTripWeight * Vector3.Distance(here, node) -
+                          (toPlayer ? FleePlayerWeight * Vector3.Distance(node, playerPos) : 0f);
+            fleeScored.Add(new KeyValuePair<float, Vector3>(score, node));
+        }
+        fleeScored.Sort((a, b) => b.Key.CompareTo(a.Key));
+
+        Vector3 start = agent.FloorUnderNpc();
+        int tried = 0;
+        int unroutable = 0;
+        foreach (KeyValuePair<float, Vector3> candidate in fleeScored)
+        {
+            if (tried++ >= FleePickAttempts) break;
+
+            NavPath? plan = NavGraph.FindPath(start, candidate.Value);
+            if (plan is not { Count: > 0 })
+            {
+                unroutable++;
+                continue;
             }
+            if (!PlanKeepsClear(plan.Value, 0)) continue;
+
+            agent.CommitPlan(plan.Value, false);
+            fleeTarget = candidate.Value;
+            fleeClearanceCheckAt = Time.time + 0.5f;
+            YourBuddyPlugin.Log.LogInfo(
+                $"[fear] Retreating to {fleeTarget:0.0}: {Vector3.Distance(fleeTarget, lastMonsterPos):0.0}m from the Breathless " +
+                $"(now {fromMonster:0.0}m)" +
+                (toPlayer ? $", {Vector3.Distance(fleeTarget, playerPos):0.0}m from the player" : "") +
+                $", {plan.Value.Count} waypoints");
             return true;
         }
 
-        /// <summary>
-        /// No plan, so step away from the monster along the first clear bearing, through the
-        /// shared step-off. npc-core:docs/invariants.md#step-off-applies-in-every-mode
-        /// </summary>
-        private bool TryBackAway()
+        if (NpcLog.Level >= 2)
         {
-            Vector3 away = transform.position - lastMonsterPos;
-            away.y = 0f;
-            if (away.sqrMagnitude < 0.001f) away = -transform.forward;
-
-            away.y = 0f;
-            if (away.sqrMagnitude < 0.001f) away = Vector3.back;
-
-            away.Normalize();
-
-            for (int i = -1; i < NpcAgent.DetourAngles.Count; i++)
-            {
-                Vector3 dir = i < 0 ? away : Quaternion.Euler(0f, NpcAgent.DetourAngles[i], 0f) * away;
-                // A back-away is a detour too. npc-core:docs/invariants.md#a-detour-may-not-step-off-a-ledge
-                if (agent.BodyBlocked(dir, 1f) || agent.StepsOffALedge(dir, 1f)) continue;
-
-                agent.StepOff(transform.position + dir * FleeBackAwayDist, FleeBackAwayTime);
-                if (NpcLog.Level >= 2)
-                {
-                    YourBuddyPlugin.Log.LogInfo($"[fear] No retreat plan - backing away along {dir:0.0}");
-                }
-                return true;
-            }
-            return false;
+            YourBuddyPlugin.Log.LogInfo(
+                $"[fear] No retreat plan: {fleeScored.Count} of {fleeCandidates.Count} nodes are {FleeMinGain:0}m+ further " +
+                $"from the Breathless, {Mathf.Min(tried, fleeScored.Count)} tried, {unroutable} unroutable, the rest pass it");
         }
+        return false;
+    }
+
+    /// <summary>
+    /// From where the buddy stands, no leg may take it nearer the monster than the leg
+    /// starts, nor within FleeClearance of it once it is outside that.
+    /// </summary>
+    private bool PlanKeepsClear(NavPath plan, int fromIndex)
+    {
+        Vector3 a = transform.position;
+        for (int i = fromIndex; i < plan.Count; i++)
+        {
+            Vector3 b = plan[i];
+            float allowed = Mathf.Min(FleeClearance, Vector3.Distance(a, lastMonsterPos) - 0.3f);
+            if (NavProbe.DistanceToSegment(lastMonsterPos, a, b) < allowed) return false;
+
+            a = b;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// No plan, so step away from the monster along the first clear bearing, through the
+    /// shared step-off. npc-core:docs/invariants.md#step-off-applies-in-every-mode
+    /// </summary>
+    private bool TryBackAway()
+    {
+        Vector3 away = transform.position - lastMonsterPos;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.001f) away = -transform.forward;
+
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.001f) away = Vector3.back;
+
+        away.Normalize();
+
+        for (int i = -1; i < NpcAgent.DetourAngles.Count; i++)
+        {
+            Vector3 dir = i < 0 ? away : Quaternion.Euler(0f, NpcAgent.DetourAngles[i], 0f) * away;
+            // A back-away is a detour too. npc-core:docs/invariants.md#a-detour-may-not-step-off-a-ledge
+            if (agent.BodyBlocked(dir, 1f) || agent.StepsOffALedge(dir, 1f)) continue;
+
+            agent.StepOff(transform.position + dir * FleeBackAwayDist, FleeBackAwayTime);
+            if (NpcLog.Level >= 2)
+            {
+                YourBuddyPlugin.Log.LogInfo($"[fear] No retreat plan - backing away along {dir:0.0}");
+            }
+            return true;
+        }
+        return false;
     }
 }
