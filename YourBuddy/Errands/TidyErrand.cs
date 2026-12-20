@@ -171,6 +171,7 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
                 return Failed(report);
             }
             tidyTry.Start(TidySpots);
+            TidySpots.Clear();
             tryRun = round ?? new TidyRun();
         }
         TidyRun run = tryRun!; // set with the cursor's Start, which Resumes needs
@@ -225,7 +226,9 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
     {
         CollectTidySpots(out _);
         nearest = Nearest(TidySpots, static spot => spot.Point);
-        return TidySpots.Count;
+        int count = TidySpots.Count;
+        TidySpots.Clear();
+        return count;
     }
 
     /// <summary>
@@ -248,7 +251,8 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
         float floorY = Body.FloorUnderBuddy().y;
         float margin = TidySearchRadius + ContainerMargin;
 
-        foreach (ContainerSpot spot in ContainersNear(here, margin))
+        List<ContainerSpot> containers = ContainersNear(here, margin);
+        foreach (ContainerSpot spot in containers)
         {
             // What it holds is never loose, even out of bounds.
             List<Grabbable> inside = spot.Contents.GetItemsInZone();
@@ -258,12 +262,14 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
             Grabbable? trash = inside.Find(item => IsTidyTarget(item) && TakeBlocker(item) == null);
             if (trash == null || spot.StructureOff()) continue;
 
-            TrashContainer container = new(spot.Root, spot.Doors, spot.Contents, spot.Root.GetComponent<HidingSpot>());
+            TrashContainer container = new(spot.Root, spot.Root.GetComponentsInChildren<Door>(),
+                spot.Contents, spot.Root.GetComponent<HidingSpot>());
             if (ContainerBlocker(container) != null) continue;
 
             if (Skips.Has(spot.Root)) skipped++;
             else TidySpots.Add(new TidySpot(trash, container, spot.Face));
         }
+        containers.Clear();
         // Loaded into a sell station, furnace or airlock, so the player put it there. docs/items.md §3
         foreach (ItemDetector detector in SceneSweeps.WithInactive<ItemDetector>())
         {

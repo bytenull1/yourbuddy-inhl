@@ -9,6 +9,15 @@ namespace YourBuddy;
 /// </summary>
 internal static class SceneSweeps
 {
+    internal static void ResetScene()
+    {
+        FrameArray<EquipmentHolder>.Reset();
+        FrameArray<Grabbable>.Reset();
+        FrameArray<ItemDetector>.Reset();
+        FrameArray<Suit>.Reset();
+        FrameArray<TrashCan>.Reset();
+    }
+
     /// <summary>
     /// One sweep per frame with inactive objects included. Read only.
     /// </summary>
@@ -30,6 +39,12 @@ internal static class SceneSweeps
     {
         private static T[] _items = [];
         private static int _frame = -1;
+
+        internal static void Reset()
+        {
+            _items = [];
+            _frame = -1;
+        }
 
         internal static T[] Get()
         {

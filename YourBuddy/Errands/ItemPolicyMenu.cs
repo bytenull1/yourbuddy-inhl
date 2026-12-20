@@ -26,14 +26,18 @@ internal sealed class ItemPolicyMenu(ItemPolicySettings settings)
     internal bool Open { get; private set; }
     internal bool KeepPage { get; private set; }
     private readonly Dictionary<string, (Action Run, string Reply)> actions = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<string>? displayed;
+    private (TidyItemFilter Tidy, SellItemFilter Sell) displayedFilters;
 
     internal IReadOnlyList<string> Commands(IReadOnlyList<string> normal)
     {
-        actions.Clear();
         if (!Open) return [.. normal, "Items"];
 
         TidyItemFilter tidy = settings.Tidy;
         SellItemFilter sell = settings.Sell;
+        if (displayed != null && displayedFilters == (tidy, sell)) return displayed;
+
+        actions.Clear();
         List<string> labels = [];
 
         foreach ((string name, TidyItemFilter flag) in TidyRows)
@@ -59,7 +63,8 @@ internal sealed class ItemPolicyMenu(ItemPolicySettings settings)
             settings.Sell = SellItemFilter.Default;
         }, "Item rules reset to defaults (disposable trash and trash boxes only).");
 
-        return labels;
+        displayedFilters = (tidy, sell);
+        return displayed = labels;
     }
 
     internal string? Answer(string text)
@@ -83,5 +88,6 @@ internal sealed class ItemPolicyMenu(ItemPolicySettings settings)
     {
         Open = KeepPage = false;
         actions.Clear();
+        displayed = null;
     }
 }

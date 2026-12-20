@@ -368,6 +368,7 @@ ignored) or `@all` anywhere among its arguments (`BuddyConsole.ForTargets`). Wit
 `BuddyManager.Focus`: the buddy last talked to or named, else the nearest living one. Naming exactly
 one moves the focus, which is also the buddy the HUD shows. `buddy_list` lists numbers and names and
 marks the focus. `buddy_spawn N` replaces every buddy with N.
+The HUD redraws on repaint and keeps its GUI content between status updates.
 
 **`ai_notarget` leaves the buddy huntable.** Its catch is the agent's own `BreathlessCheck`, which only
 `ai_disable` stops; `CatchRoutine` restores the aggressor flag it borrowed only while

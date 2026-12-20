@@ -188,27 +188,44 @@ internal static class BuddyGore
         Texture2D? under = Readable(wearing);
         if (under == null) return null;
 
-        int size = Mathf.Max(under.width, overlay.width);
-        Color[] below = under.GetPixels();
-        Color[] above = overlay.GetPixels();
-        Color[] pixels = new Color[size * size];
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                Color was = below[y * under.height / size * under.width + x * under.width / size];
-                Color paint = above[y * overlay.height / size * overlay.width + x * overlay.width / size];
-                pixels[y * size + x] = Over(was, paint, paint.a);
-            }
-        }
+        int underWidth = under.width, underHeight = under.height;
+        int overlayWidth = overlay.width, overlayHeight = overlay.height;
+        int size = Mathf.Max(underWidth, overlayWidth);
         Texture2D made = new(size, size, TextureFormat.RGBA32, false)
         {
             filterMode = FilterMode.Point,
             wrapMode = TextureWrapMode.Clamp,
             name = wearing.name + "_" + resource,
         };
-        made.SetPixels(pixels);
-        made.Apply(false);
+        // Both textures are RGBA32. Borrow their pixel data only until Apply/Destroy.
+        var below = under.GetPixelData<Color32>(0);
+        Color32[] above = overlay.GetPixels32();
+        var pixels = made.GetPixelData<Color32>(0);
+        for (int y = 0; y < size; y++)
+        {
+            int underRow = y * underHeight / size * underWidth;
+            int overlayRow = y * overlayHeight / size * overlayWidth;
+            int outputRow = y * size;
+            for (int x = 0; x < size; x++)
+            {
+                Color32 was = below[underRow + x * underWidth / size];
+                Color32 paint = above[overlayRow + x * overlayWidth / size];
+                if (paint.a == 0)
+                {
+                    pixels[outputRow + x] = was;
+                }
+                else if (paint.a == byte.MaxValue)
+                {
+                    paint.a = was.a;
+                    pixels[outputRow + x] = paint;
+                }
+                else
+                {
+                    pixels[outputRow + x] = Over(was, paint, paint.a / 255f);
+                }
+            }
+        }
+        made.Apply(false, true);
         Object.Destroy(under);
         MadeOverlays[(wearing, resource)] = made;
         return made;

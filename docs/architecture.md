@@ -154,6 +154,9 @@ and each agent's environments and footstep doorways) are in
 
 TTL caches heal themselves; don't add invalidation hooks. A static cache would outlive a scene: drop it
 on `NpcEvents.WorldReset`.
+The inactive scene sweeps discard their arrays and deadlines on reset so the next scene can rescan
+immediately. A parked errand keeps its own copy of the candidates. Shared snack scratch lists release
+their references when the scan or handoff ends.
 
 A timed rescan asks `SceneScan.MayRescan` first, so at most one runs per frame and none inside a path
 search; the others keep their list a frame longer ([scene-sweeps-are-budgeted](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#scene-sweeps-are-budgeted)).

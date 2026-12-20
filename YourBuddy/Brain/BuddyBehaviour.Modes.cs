@@ -44,9 +44,9 @@ public sealed partial class BuddyBehaviour
         toPlayer.y = 0f;
         float distance = toPlayer.magnitude;
 
-        // Being on another deck counts as far away no matter the XZ gap.
-        if (!OnPlayersDeck(playerTransform) || distance > FollowStartDistance ||
-            (agent.WasMoving && distance >= FollowStopDistance))
+        // Check the decks only when the flat gap would let the buddy stop.
+        if (distance > FollowStartDistance ||
+            (agent.WasMoving && distance >= FollowStopDistance) || !OnPlayersDeck(playerTransform))
         {
             return agent.Pursue(playerTransform.position, out wantMove);
         }

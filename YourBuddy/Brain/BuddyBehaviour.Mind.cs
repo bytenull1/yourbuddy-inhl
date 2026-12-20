@@ -119,7 +119,7 @@ public sealed partial class BuddyBehaviour
         }
         urgeScores.Sort((a, b) => b.Score.CompareTo(a.Score));
         BuildUrgeReport();
-        TraceDecider("weighing: " + urgeReport);
+        if (NpcLog.Level >= 2) TraceDecider("weighing: " + urgeReport);
         pickAttempt = 0;
         PickAndAct();
     }
@@ -135,9 +135,9 @@ public sealed partial class BuddyBehaviour
             int index = urgeScores[0].Score >= UrgeDecisive ? 0 : SampleUrge();
             Weighed pick = urgeScores[index];
             urgeScores.RemoveAt(index);
-            string beaten = Runners();
             if (NpcLog.Level >= 1)
             {
+                string beaten = Runners();
                 YourBuddyPlugin.Log.LogInfo($"[mind] Chose {UrgeName(pick.Urge)} ({pick.Score:0.00}) - {pick.Why}" +
                                             (beaten.Length > 0 ? " - over " + beaten : ""));
             }
@@ -403,7 +403,10 @@ public sealed partial class BuddyBehaviour
             float chasing = Time.time - boutEnteredAt;
             if (!caughtUp && chasing < DecideCatchUpSeconds)
             {
-                TraceDecider($"Wander not weighed: catching up, {toPlayer.magnitude:0.0}m away, {chasing:0}s of {DecideCatchUpSeconds:0}");
+                if (NpcLog.Level >= 2)
+                {
+                    TraceDecider($"Wander not weighed: catching up, {toPlayer.magnitude:0.0}m away, {chasing:0}s of {DecideCatchUpSeconds:0}");
+                }
                 return;
             }
             boutSince = Time.time;

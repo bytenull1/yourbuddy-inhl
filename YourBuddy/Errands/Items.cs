@@ -54,6 +54,7 @@ internal static class Items
     private static readonly HashSet<Transform> CheckedContainers = [];
     public static readonly HashSet<Grabbable> PutAwayItems = [];
     private static readonly List<ContainerSpot> NearbyContainers = [];
+    private static readonly List<Door> ContainerDoors = [];
 
     public static float FlatDistanceSq(Vector3 a, Vector3 b)
     {
@@ -144,8 +145,9 @@ internal static class Items
     /// <summary>
     /// Reads the game flags and consumable state of `item` into a pure value snapshot for ItemPolicy.
     /// </summary>
-    public static ItemFacts ReadFacts(Grabbable item)
+    private static ItemFacts ReadFacts(Grabbable item)
     {
+        string signature = item.Signature ?? string.Empty;
         bool hasFood = item.TryGetComponent(out Food food);
         bool hasSeedPack = item.TryGetComponent(out SeedPack pack);
         bool hasLootBox = item.TryGetComponent(out LootBox box);
@@ -155,8 +157,9 @@ internal static class Items
 
         return new ItemFacts
         {
-            Signature = item.Signature ?? string.Empty,
-            Name = item.gameObject.name,
+            Signature = signature,
+            // Only the rock rule needs the Unity name.
+            Name = signature == ItemPolicy.RockSignature ? item.gameObject.name : string.Empty,
             CanTrash = item.CanTrash,
             CanSell = item.CanSell,
             HasFood = hasFood,
@@ -178,19 +181,25 @@ internal static class Items
     /// <summary>
     /// Clearly disposable trash: literal trash or spent/empty packaging. docs/items.md §1
     /// </summary>
-    public static bool IsTrash(Grabbable item) => ItemPolicy.IsDisposableTrash(ReadFacts(item));
+    public static bool IsTrash(Grabbable item) => item.CanTrash && ItemPolicy.IsDisposableTrash(ReadFacts(item));
 
     /// <summary>
     /// Whether Buddy is allowed to tidy `item` under the current tidy filter. docs/items.md §3
     /// </summary>
-    public static bool IsTidyTarget(Grabbable item) =>
-        ItemPolicy.CanTidy(ReadFacts(item), YourBuddyPlugin.ItemSettings.Tidy);
+    public static bool IsTidyTarget(Grabbable item)
+    {
+        TidyItemFilter filter = YourBuddyPlugin.ItemSettings.Tidy;
+        return item.CanTrash && filter != TidyItemFilter.None && ItemPolicy.CanTidy(ReadFacts(item), filter);
+    }
 
     /// <summary>
     /// Whether Buddy is allowed to sell `item` under the current sell filter. docs/items.md §4
     /// </summary>
-    public static bool IsSellTarget(Grabbable item) =>
-        ItemPolicy.CanSell(ReadFacts(item), YourBuddyPlugin.ItemSettings.Sell);
+    public static bool IsSellTarget(Grabbable item)
+    {
+        SellItemFilter filter = YourBuddyPlugin.ItemSettings.Sell;
+        return item.CanSell && filter != SellItemFilter.None && ItemPolicy.CanSell(ReadFacts(item), filter);
+    }
 
     /// <summary>
     /// What idle play may pick up. Disposable trash, or any loose item with ItemPlayAnything. docs/items.md §5
@@ -233,11 +242,10 @@ internal static class Items
     /// A fridge, cabinet, closet, chest or locker near the buddy: what holds its contents, its doors,
     /// and the face between them it is walked up to.
     /// </summary>
-    public readonly struct ContainerSpot(Transform root, InstantItemDetector contents, Door[] doors, Vector3 face)
+    public readonly struct ContainerSpot(Transform root, InstantItemDetector contents, Vector3 face)
     {
         public readonly Transform Root = root;
         public readonly InstantItemDetector Contents = contents;
-        public readonly Door[] Doors = doors;
         public readonly Vector3 Face = face;
 
         /// <summary>
@@ -263,11 +271,12 @@ internal static class Items
             Transform? root = ContainerOf(door, out InstantItemDetector? contents);
             if (root == null || !CheckedContainers.Add(root)) continue;
 
-            Door[] doors = root.GetComponentsInChildren<Door>();
-            Vector3 face = DoorFacePoint(doors);
+            root.GetComponentsInChildren(false, ContainerDoors);
+            Vector3 face = DoorFacePoint(ContainerDoors);
             // Both were found together.
-            if (FlatDistanceSq(face, here) <= radius * radius) NearbyContainers.Add(new ContainerSpot(root, contents!, doors, face));
+            if (FlatDistanceSq(face, here) <= radius * radius) NearbyContainers.Add(new ContainerSpot(root, contents!, face));
         }
+        ContainerDoors.Clear();
         CheckedContainers.Clear();
         return NearbyContainers;
     }
@@ -282,8 +291,9 @@ internal static class Items
         Transform parent = door.transform.parent;
         for (int depth = 0; parent != null && depth < ContainerSearchDepth; depth++, parent = parent.parent)
         {
-            foreach (Transform child in parent)
+            for (int i = 0, count = parent.childCount; i < count; i++)
             {
+                Transform child = parent.GetChild(i);
                 if (!child.TryGetComponent(out Furniture furniture)) continue;
 
                 contents = GameInternals.FurnitureAccess.ItemMover(furniture);
@@ -296,14 +306,15 @@ internal static class Items
     /// <summary>
     /// Between the closed doors' colliders, the face the buddy walks up to.
     /// </summary>
-    public static Vector3 DoorFacePoint(Door[] doors)
+    public static Vector3 DoorFacePoint(IReadOnlyList<Door> doors)
     {
         Vector3 sum = Vector3.zero;
-        foreach (Door door in doors)
+        for (int i = 0; i < doors.Count; i++)
         {
+            Door door = doors[i];
             sum += ColliderBounds(door.gameObject, out Bounds bounds) ? bounds.center : door.transform.position;
         }
-        return sum / doors.Length;
+        return sum / doors.Count;
     }
 
     public static string ContainerKind(Transform container)

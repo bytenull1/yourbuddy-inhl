@@ -35,6 +35,9 @@ spent `Consumable` packs at 0, spent `OxygenCandle`), compacted `TRASH_BOX` outp
 A partly drained `ResourceContainer`, uneaten food, non-empty seed pack, charged consumable or active
 oxygen candle is `Protected`, never `EmptyPackaging`.
 
+Item scans check the game's permission flag and the current filter before reading component state.
+Only the marked-rock rule reads the Unity object name. The scan still reads consumable state live.
+
 The tidy filter covers disposable items only (`Trash, EmptyPackaging` by default); the sell filter covers
 `TrashBoxes` by default with `Pipes`, `PlantHarvests` and `Ores` opt-in.
 

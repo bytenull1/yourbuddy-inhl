@@ -29,6 +29,9 @@ public sealed class BuddyManager : MonoBehaviour
     {
         _pendingSpawn = null;
         BuddyCryoSpawn.ResetScene();
+        SceneSweeps.ResetScene();
+        SellErrand.ResetScene();
+        ResourceScan.ResetScene();
         AnomalyMemory.Load(null);
         YourBuddyPlugin.ItemSettings.Load(null);
     }

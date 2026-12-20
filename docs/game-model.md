@@ -27,6 +27,8 @@ YourBuddy uses the nearest shut sibling with the same body mesh and door hierarc
 door visually and records the capsule in its sidecar. The pod animator slides the door to local z −0.061, then
 lifts it to y 1.08, each phase 1/0.8 s (`CryoPodAnimator.cs:85-113`). Capsules stand on a 0.62 m deck
 reached by stairs at its north end (bundled nodes #274–#276).
+While waiting for the room to load, the buddy checks shut siblings live and reuses a scratch list
+for the search.
 
 `CryoPod.Data.enabled` means "occupied, shut", so opening a real pod writes the player's save -
 [mod-state-never-enters-the-vanilla-save](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#mod-state-never-enters-the-vanilla-save).

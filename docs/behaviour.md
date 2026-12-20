@@ -36,6 +36,8 @@ An order given during a flee is recorded at once but only replaces what the flee
 Neither order nor mode is saved. A loaded buddy starts in Follow with no order.
 
 Follow waits for the player to move a little before walking again, so small steps don't restart it each time.
+It checks the deck heights when the flat gap would allow it to stop. A player on another deck still
+triggers pursuit within that gap.
 
 ---
 

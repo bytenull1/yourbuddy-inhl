@@ -262,6 +262,7 @@ internal static class AnomalyDirector
         if (Actors.Count == 0) return false;
 
         BuddyBehaviour actor = Actors[Random.Range(0, Actors.Count)];
+        Actors.Clear();
         Candidates.Clear();
         foreach (AnomalyInfo info in Anomalies.All)
         {

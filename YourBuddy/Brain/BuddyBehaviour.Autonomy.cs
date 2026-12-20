@@ -190,7 +190,7 @@ public sealed partial class BuddyBehaviour
         {
             boutMode = null;
             urgeReport = "standing down - " + standDown;
-            TraceDecider("standing down: " + standDown);
+            if (NpcLog.Level >= 2) TraceDecider("standing down: " + standDown);
             return;
         }
         // Everything it might want, weighed against everything else. docs/behaviour.md §3

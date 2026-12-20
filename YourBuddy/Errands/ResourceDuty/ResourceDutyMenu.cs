@@ -8,12 +8,26 @@ internal sealed class ResourceDutyMenu
     internal bool Open { get; private set; }
     internal bool KeepPage { get; private set; }
     private readonly Dictionary<string, Func<string>> buttons = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<string>? displayed;
+    private (ResourceDutySettings Settings, bool Oxygen, bool Fuel, bool Energy, bool Buying, int Budget) displayedRules;
 
     internal IReadOnlyList<string> Commands(IReadOnlyList<string> normal)
     {
-        buttons.Clear();
         if (!Open) return [.. normal, "Resources"];
+
         ResourceDutySettings s = ResourceDuty.Settings;
+        var rules = (s, s.Oxygen.Enabled, s.Fuel.Enabled, s.Energy.Enabled, s.Buying, s.Budget);
+        if (displayed != null && displayedRules == rules) return displayed;
+
+        displayed = null;
+        List<string> labels = BuildCommands(s);
+        displayedRules = rules;
+        return displayed = labels;
+    }
+
+    private List<string> BuildCommands(ResourceDutySettings s)
+    {
+        buttons.Clear();
         List<string> labels = [];
         void Add(string label, Func<string> action) { labels.Add(label); buttons[label] = action; }
         for (int i = 0; i < ResourceKinds.Count; i++)
@@ -53,5 +67,11 @@ internal sealed class ResourceDutyMenu
         return action();
     }
 
-    internal void Reset() { Open = KeepPage = false; buttons.Clear(); }
+    internal void Reset()
+    {
+        Open = KeepPage = false;
+        buttons.Clear();
+        displayed = null;
+        displayedRules = default;
+    }
 }

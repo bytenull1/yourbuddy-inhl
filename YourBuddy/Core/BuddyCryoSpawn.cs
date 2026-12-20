@@ -168,7 +168,7 @@ internal static class BuddyCryoSpawn
             }
             if (!waitedOut)
             {
-                LogWaitOnce($"cryo capsule '{prop.Capsule.name}'");
+                if (!_waitLogged) LogWaitOnce($"cryo capsule '{prop.Capsule.name}'");
                 return;
             }
             reason = $"capsule '{prop.Capsule.name}' was still not loaded after {LoadWaitSeconds:0} s";
@@ -186,7 +186,7 @@ internal static class BuddyCryoSpawn
         {
             if (!waitedOut)
             {
-                LogWaitOnce($"'{origin.name}'");
+                if (!_waitLogged) LogWaitOnce($"'{origin.name}'");
                 return;
             }
             _armed = false;
@@ -307,8 +307,6 @@ internal static class BuddyCryoSpawn
 
     private static void LogWaitOnce(string what)
     {
-        if (_waitLogged) return;
-
         _waitLogged = true;
         YourBuddyPlugin.Log.LogInfo($"[mgr] New game: waiting for {what} to load before the buddy is put to sleep there (up to {LoadWaitSeconds:0} s)");
     }
@@ -365,12 +363,15 @@ internal static class BuddyCryoSpawn
     /// <summary>
     /// The nearest prop capsule whose door stands where the pod's door stands when shut.
     /// </summary>
+    private static readonly List<PropCapsule> ClosedCapsuleCandidates = [];
+
     private static PropCapsule? ClosedCapsuleBeside(CryoPod pod, out string? reason)
     {
-        List<PropCapsule> props = PropCapsules(pod);
         Vector3? shut = ShutDoorOffset(pod);
+        List<PropCapsule> props = PropCapsules(pod, ClosedCapsuleCandidates);
         if (props.Count == 0 || shut == null)
         {
+            props.Clear();
             reason = $"no prop capsule beside pod '{pod.name}'";
             return null;
         }
@@ -387,6 +388,7 @@ internal static class BuddyCryoSpawn
             best = prop;
             bestSqr = sqr;
         }
+        props.Clear();
         reason = best == null ? $"every capsule beside pod '{pod.name}' is already open" : null;
         return best;
     }
@@ -407,9 +409,10 @@ internal static class BuddyCryoSpawn
     /// <summary>
     /// Siblings of the player's pod built from the same mesh with a door at the same path.
     /// </summary>
-    private static List<PropCapsule> PropCapsules(CryoPod pod)
+    private static List<PropCapsule> PropCapsules(CryoPod pod, List<PropCapsule>? buffer = null)
     {
-        List<PropCapsule> found = [];
+        List<PropCapsule> found = buffer ?? [];
+        found.Clear();
         Transform parent = pod.transform.parent;
         Transform? podDoor = GameInternals.CryoPodAnimatorAccess.Door(pod.GetComponent<CryoPodAnimator>());
         if (parent == null || podDoor == null || podDoor == pod.transform || !podDoor.IsChildOf(pod.transform)) return found;
@@ -418,8 +421,9 @@ internal static class BuddyCryoSpawn
         for (Transform t = podDoor.parent; t != pod.transform; t = t.parent) doorPath = t.name + "/" + doorPath;
 
         Mesh? body = pod.TryGetComponent(out MeshFilter podMesh) ? podMesh.sharedMesh : null;
-        foreach (Transform sibling in parent)
+        for (int i = 0, count = parent.childCount; i < count; i++)
         {
+            Transform sibling = parent.GetChild(i);
             // Build 6 gives the shut background capsules CryoPod components and occupied displays.
             if (sibling == pod.transform) continue;
             if (body != null && (!sibling.TryGetComponent(out MeshFilter mesh) || mesh.sharedMesh != body)) continue;

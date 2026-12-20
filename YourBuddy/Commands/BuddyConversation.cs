@@ -13,6 +13,8 @@ internal sealed class BuddyConversation(BuddyBehaviour buddy) : INpcConversation
 {
     private readonly ResourceDutyMenu resources = new();
     private readonly ItemPolicyMenu items = new(YourBuddyPlugin.ItemSettings);
+    private IReadOnlyList<string>? currentOrders;
+    private IReadOnlyList<string> ordersWithSettings = [];
 
     public bool KeepCommandsOpen => resources.KeepPage || items.KeepPage;
 
@@ -42,7 +44,13 @@ internal sealed class BuddyConversation(BuddyBehaviour buddy) : INpcConversation
             IReadOnlyList<string> normal = BuddyDialogCommands.NamesFor(buddy);
             if (resources.Open) return resources.Commands(normal);
             if (items.Open) return items.Commands(normal);
-            return items.Commands(resources.Commands(normal));
+
+            if (!ReferenceEquals(currentOrders, normal))
+            {
+                currentOrders = normal;
+                ordersWithSettings = [.. normal, "Resources", "Items"];
+            }
+            return ordersWithSettings;
         }
     }
 

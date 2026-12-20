@@ -31,6 +31,8 @@ stations' kitchens.
 **"Inside" is a physics zone.** Food is a loose `Grabbable` (`Food`, `Drink : Food`) under the room
 content. `Furniture.itemMover` is an `InstantItemDetector` whose zone is what the container holds.
 Food in no container's zone is **loose**. Vending machines spawn ordinary loose `Food`.
+The search measures the doors' face with a shared scratch list. A candidate that can become an errand
+gets its own door list so a later search cannot change the doors it will open and close.
 
 **Eating needs no eater.** `Food.Consume()` plays the sound, sets `usages` to 0 and turns the item to
 trash, with no `Player` needed.

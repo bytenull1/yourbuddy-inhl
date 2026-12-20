@@ -27,7 +27,9 @@ greeting. An anomaly may add lines to the log while the window is shut.
 NPC.Core draws it ([interaction.md §2](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/interaction.md#2-the-panel)).
 The flat orders from `BuddyDialogCommands.NamesFor` remain context-sensitive. **Resources** opens
 one [resource controls page](resources.md), with toggles and a spending preset button.
-`INpcCommandPage` keeps these controls open and refreshes their labels after a click.
+`INpcCommandPage` keeps these controls open. The orders list follows the buddy's current suit and
+movement state. The Items and Resources pages reuse their rows until settings change so drawing the
+window leaves the labels and actions ready for the next click.
 **Back** returns from a settings page to the orders. Typed orders and door codes use the normal parser;
 resource controls never capture numeric input.
 

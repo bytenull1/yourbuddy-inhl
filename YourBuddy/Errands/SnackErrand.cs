@@ -126,6 +126,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
                 return Failed(report);
             }
             snackTry.Start(SnackSpots);
+            SnackSpots.Clear();
         }
 
         for (; snackTry.Next < snackTry.Items.Count; snackTry.Next++)
@@ -156,7 +157,9 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
     {
         CollectSnackSpots(out _, out _);
         nearest = Nearest(SnackSpots, static spot => spot.TargetPoint);
-        return SnackSpots.Count;
+        int count = SnackSpots.Count;
+        SnackSpots.Clear();
+        return count;
     }
 
     /// <summary>
@@ -180,7 +183,8 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
         float floorY = Body.FloorUnderBuddy().y;
         float margin = SnackSearchRadius + ContainerMargin;
 
-        foreach (ContainerSpot spot in ContainersNear(here, margin))
+        List<ContainerSpot> containers = ContainersNear(here, margin);
+        foreach (ContainerSpot spot in containers)
         {
             // Its contents are not loose food, even when it is out of bounds.
             int count = FoodIn(spot.Contents, SnackFoodBuffer);
@@ -194,12 +198,14 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
             }
             if (spot.StructureOff()) continue;
 
-            SnackTask task = new(this, spot.Root, spot.Doors, spot.Contents, spot.Root.GetComponent<HidingSpot>(), spot.Face, count);
+            SnackTask task = new(this, spot.Root, spot.Root.GetComponentsInChildren<Door>(),
+                spot.Contents, spot.Root.GetComponent<HidingSpot>(), spot.Face, count);
             if (SnackBlocker(task) != null) continue;
 
             if (Skips.Has(spot.Root)) skipped++;
             else SnackSpots.Add(task);
         }
+        containers.Clear();
 
         foreach (Food food in SceneScan.ThisFrame<Food>())
         {
@@ -212,6 +218,8 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
             else SnackSpots.Add(new SnackTask(this, food, point));
         }
 
+        ContainedFood.Clear();
+        SnackFoodBuffer.Clear();
         SnackSpots.Sort((a, b) => FlatDistanceSq(a.TargetPoint, here).CompareTo(FlatDistanceSq(b.TargetPoint, here)));
         ShuffleNearest(SnackSpots);
     }
@@ -316,6 +324,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
         {
             count = FoodIn(task.Contents, SnackFoodBuffer);
             meal = count > 0 ? SnackFoodBuffer[Random.Range(0, count)] : null;
+            SnackFoodBuffer.Clear();
         }
         if (meal == null)
         {

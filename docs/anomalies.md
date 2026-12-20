@@ -316,6 +316,8 @@ overlay's resolution: `FlickerSmile.png` (512 px) and `FlickerFlesh.png` (256 px
 atlas's layout. The visor's front is two texels wide and mirrored, so only an upscaled copy can hold a
 face, and every face on it is symmetric. They are painted from the player mesh and its
 UVs: each texel gets the colour of the 3D point it lands on. A suit going on ends it.
+The composite is written into the generated texture's pixel buffer and its CPU copy is released
+after upload.
 
 ---
 

@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -349,7 +347,7 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
             string tName = mb.GetType().Name;
             if (tName.Contains("IK") || tName.Contains("Bone") || tName.Contains("Rig") || tName.Contains("Constraint")) continue;
 
-            if (Array.Exists(AnimationScriptWhitelist, wl => tName.Contains(wl))) continue;
+            if (IsAnimationScript(tName)) continue;
 
             mb.enabled = false;
             DestroyImmediate(mb);
@@ -400,7 +398,8 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
         // unaffected and the full-size ItemBlocker still stops thrown items.
         if (buddyCc != null) buddyCc.radius = 0.22f;
 
-        foreach (Renderer renderer in npcGo.GetComponentsInChildren<Renderer>(true))
+        Renderer[] renderers = npcGo.GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer renderer in renderers)
         {
             renderer.gameObject.layer = 0;
             renderer.gameObject.SetActive(true);
@@ -414,19 +413,9 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
 
         // The face mask is the skinned "Avatar" mesh under PlayerPilotSuit/armature/torso/chest/head.
         // EquipmentSystem is already stripped, so nothing re-enables it.
-        foreach (Renderer r in npcGo.GetComponentsInChildren<Renderer>(true))
+        foreach (Renderer renderer in renderers)
         {
-            string fullPath = GetGameObjectPath(r.gameObject);
-
-            if (fullPath.Contains("playerpilotsuit", StringComparison.OrdinalIgnoreCase) &&
-                fullPath.Contains("armature", StringComparison.OrdinalIgnoreCase) &&
-                fullPath.Contains("torso", StringComparison.OrdinalIgnoreCase) &&
-                fullPath.Contains("chest", StringComparison.OrdinalIgnoreCase) &&
-                fullPath.Contains("head", StringComparison.OrdinalIgnoreCase) &&
-                fullPath.Contains("avatar", StringComparison.OrdinalIgnoreCase))
-            {
-                r.enabled = false;
-            }
+            if (IsFaceMask(renderer.transform)) renderer.enabled = false;
         }
 
         foreach (Transform child in npcGo.GetComponentsInChildren<Transform>(true))
@@ -468,21 +457,28 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
         return buddy;
     }
 
-    private static string GetGameObjectPath(GameObject obj)
+    private static bool IsAnimationScript(string typeName)
     {
-        List<string> segments = [];
-        Transform current = obj.transform;
-        while (current != null)
+        foreach (string name in AnimationScriptWhitelist)
         {
-            segments.Add(current.name);
-            current = current.parent;
+            if (typeName.Contains(name)) return true;
         }
-        StringBuilder path = new();
-        for (int i = segments.Count - 1; i >= 0; i--)
+        return false;
+    }
+
+    private static bool IsFaceMask(Transform renderer)
+    {
+        bool suit = false, armature = false, torso = false, chest = false, head = false, avatar = false;
+        for (Transform current = renderer; current != null; current = current.parent)
         {
-            if (i < segments.Count - 1) path.Append('/');
-            path.Append(segments[i]);
+            string name = current.name;
+            suit |= name.Contains("playerpilotsuit", StringComparison.OrdinalIgnoreCase);
+            armature |= name.Contains("armature", StringComparison.OrdinalIgnoreCase);
+            torso |= name.Contains("torso", StringComparison.OrdinalIgnoreCase);
+            chest |= name.Contains("chest", StringComparison.OrdinalIgnoreCase);
+            head |= name.Contains("head", StringComparison.OrdinalIgnoreCase);
+            avatar |= name.Contains("avatar", StringComparison.OrdinalIgnoreCase);
         }
-        return path.ToString();
+        return suit && armature && torso && chest && head && avatar;
     }
 }

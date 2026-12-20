@@ -79,6 +79,14 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
     private static SellStation[] _allStations = [];
     private static float _allStationsAt = -1f;
 
+    internal static void ResetScene()
+    {
+        _allStations = [];
+        _allStationsAt = -1f;
+        SellCandidates.Clear();
+        SellStations.Clear();
+    }
+
     public override bool Enabled => YourBuddyPlugin.ConfigSellTrash.Value;
     public override float Interval => SellCheckInterval;
     public override float RetryDelay => SellCheckInterval;

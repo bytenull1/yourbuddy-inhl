@@ -14,6 +14,15 @@ internal static class ResourceScan
     private static float cellsAt;
     private static readonly List<ResourceContainer> Merged = [];
 
+    internal static void ResetScene()
+    {
+        shops = [];
+        cells = [];
+        shopsAt = 0f;
+        cellsAt = 0f;
+        Merged.Clear();
+    }
+
     internal static Shop[] Shops() => SceneSweeps.Cached(ref shops, ref shopsAt, Rescan);
 
     // Active cells from this frame's sweep, so a cell just bought counts; switched-off ones from the cache.

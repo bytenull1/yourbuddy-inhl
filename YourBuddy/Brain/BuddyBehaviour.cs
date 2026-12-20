@@ -314,10 +314,10 @@ public sealed partial class BuddyBehaviour : MonoBehaviour, INpcBrain, INpcHider
 
     private void OnGUI()
     {
+        if (!YourBuddyPlugin.ConfigShowHud.Value) return;
+
         // Draw-only panel. npc-core:docs/invariants.md#read-only-panels-build-on-repaint
         if (UnityEngine.Event.current.type != EventType.Repaint) return;
-
-        if (!YourBuddyPlugin.ConfigShowHud.Value) return;
 
         // One panel, for the buddy commands go to.
         if (BuddyManager.Focus != this) return;
@@ -332,14 +332,20 @@ public sealed partial class BuddyBehaviour : MonoBehaviour, INpcBrain, INpcHider
         if (!ReferenceEquals(text, hudMeasuredText))
         {
             hudMeasuredText = text;
-            hudTextHeight = GUI.skin.label.CalcHeight(new GUIContent(text), HudWidth - 25f);
+            hudBody ??= new GUIContent();
+            hudBody.text = text;
+            hudTextHeight = GUI.skin.label.CalcHeight(hudBody, HudWidth - 25f);
         }
-        GUI.Box(new Rect(10f, 10f, HudWidth, hudTextHeight + 32f),
-            BuddyManager.All.Count > 1 ? "YourBuddy - " + Name : "YourBuddy");
-        GUI.Label(new Rect(20f, 32f, HudWidth - 15f, hudTextHeight + 4f), text);
+        GUI.Box(new Rect(10f, 10f, HudWidth, hudTextHeight + 32f), BuddyManager.All.Count > 1
+            ? hudBuddyTitle ??= new GUIContent("YourBuddy - " + Name)
+            : HudTitle);
+        GUI.Label(new Rect(20f, 32f, HudWidth - 15f, hudTextHeight + 4f), hudBody);
     }
 
     private const float HudWidth = 460f;
+    private static readonly GUIContent HudTitle = new("YourBuddy");
+    private GUIContent? hudBuddyTitle;
+    private GUIContent? hudBody;
     private string? hudMeasuredText = null;
     private float hudTextHeight = 0f;
     private const float StatusTextInterval = 0.2f;

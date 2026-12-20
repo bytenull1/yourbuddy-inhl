@@ -249,6 +249,7 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
                 return Failed(report);
             }
             playTry.Start(PlayItems);
+            PlayItems.Clear();
             trySession = bout ?? new PlaySession();
         }
         PlaySession session = trySession!; // set with the cursor's Start, which Resumes needs
@@ -297,7 +298,9 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
     {
         CollectPlayItems(out _);
         nearest = Nearest(PlayItems, static item => item.transform.position);
-        return PlayItems.Count;
+        int count = PlayItems.Count;
+        PlayItems.Clear();
+        return count;
     }
 
     private static string PlayKindName(PlayKind kind) => kind switch
