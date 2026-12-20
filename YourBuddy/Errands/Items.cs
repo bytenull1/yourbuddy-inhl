@@ -145,36 +145,35 @@ internal static class Items
     /// <summary>
     /// Reads the game flags and consumable state of `item` into a pure value snapshot for ItemPolicy.
     /// </summary>
-    private static ItemFacts ReadFacts(Grabbable item)
+    private static ItemFacts ReadFacts(Grabbable item, bool includePackaging = true)
     {
         string signature = item.Signature ?? string.Empty;
-        bool hasFood = item.TryGetComponent(out Food food);
-        bool hasSeedPack = item.TryGetComponent(out SeedPack pack);
-        bool hasLootBox = item.TryGetComponent(out LootBox box);
-        bool hasResource = item.TryGetComponent(out ResourceContainer resource);
-        bool hasConsumable = item.TryGetComponent(out Consumable consumable);
-        bool hasCandle = item.TryGetComponent(out OxygenCandle candle);
-
-        return new ItemFacts
+        var facts = new ItemFacts
         {
             Signature = signature,
             // Only the rock rule needs the Unity name.
             Name = signature == ItemPolicy.RockSignature ? item.gameObject.name : string.Empty,
             CanTrash = item.CanTrash,
             CanSell = item.CanSell,
-            HasFood = hasFood,
-            FoodUsages = hasFood && food.Data != null ? food.Data.usages : 0,
-            HasSeedPack = hasSeedPack,
-            Seeds = hasSeedPack && pack.Data != null ? pack.Seeds : 0,
-            HasLootBox = hasLootBox,
-            LootBoxBroken = hasLootBox && box.Broken,
-            HasResourceContainer = hasResource,
-            ResourceValue = hasResource && resource.Data != null ? resource.Value : 0,
-            HasConsumable = hasConsumable,
-            ConsumableCharges = hasConsumable && consumable.Data != null ? consumable.Data.value : 0,
-            HasOxygenCandle = hasCandle,
-            OxygenCandleActive = hasCandle && candle.Data != null && candle.Data.active,
         };
+        if (!includePackaging || ItemPolicy.ClassifySignature(signature, facts.Name).HasValue) return facts;
+
+        // Match ItemPolicy's precedence. Only the first matching component determines the result.
+        GameObject root = item.gameObject;
+        if (root.TryGetComponent(out Food food))
+            return facts with { HasFood = true, FoodUsages = food.Data != null ? food.Data.usages : 0 };
+        if (root.TryGetComponent(out SeedPack pack))
+            return facts with { HasSeedPack = true, Seeds = pack.Data != null ? pack.Seeds : 0 };
+        if (root.TryGetComponent(out LootBox box))
+            return facts with { HasLootBox = true, LootBoxBroken = box.Broken };
+        if (root.TryGetComponent(out ResourceContainer resource))
+            return facts with { HasResourceContainer = true, ResourceValue = resource.Data != null ? resource.Value : 0 };
+        if (root.TryGetComponent(out Consumable consumable))
+            return facts with { HasConsumable = true, ConsumableCharges = consumable.Data != null ? consumable.Data.value : 0 };
+        if (root.TryGetComponent(out OxygenCandle candle))
+            return facts with { HasOxygenCandle = true, OxygenCandleActive = candle.Data != null && candle.Data.active };
+
+        return facts;
     }
 
 
@@ -198,7 +197,8 @@ internal static class Items
     public static bool IsSellTarget(Grabbable item)
     {
         SellItemFilter filter = YourBuddyPlugin.ItemSettings.Sell;
-        return item.CanSell && filter != SellItemFilter.None && ItemPolicy.CanSell(ReadFacts(item), filter);
+        return item.CanSell && filter != SellItemFilter.None &&
+               ItemPolicy.CanSell(ReadFacts(item, includePackaging: false), filter);
     }
 
     /// <summary>

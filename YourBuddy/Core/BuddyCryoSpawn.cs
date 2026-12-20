@@ -21,6 +21,7 @@ internal static class BuddyCryoSpawn
     private static bool _armed;
     private static float? _armedAt;
     private static bool _waitLogged;
+    private static CryoPod[]? _spawnPods;
     private static bool _displaysSwept;
     private static string? _pendingReopen;
     private static string? _openedCapsule;
@@ -49,7 +50,7 @@ internal static class BuddyCryoSpawn
 
     internal static void ResetScene()
     {
-        _armed = false;
+        Disarm();
         _pendingReopen = null;
         _openedCapsule = null;
         _openedIn = null;
@@ -64,6 +65,7 @@ internal static class BuddyCryoSpawn
     /// </summary>
     internal static void OnGameStarting(bool newGame)
     {
+        _spawnPods = null;
         _armed = newGame && YourBuddyPlugin.ConfigNativeSpawn.Value;
         if (_armed) YourBuddyPlugin.Log.LogInfo("[mgr] New game - the buddy will sleep in a cryo capsule beside yours");
     }
@@ -128,7 +130,9 @@ internal static class BuddyCryoSpawn
     private static void SweepOpenCapsuleDisplays()
     {
         _displaysSwept = true;
-        foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
+        CryoPod[] pods = Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include);
+        if (_armed) _spawnPods = pods;
+        foreach (CryoPod pod in pods)
         {
             Vector3? shut = ShutDoorOffset(pod);
             if (shut == null) continue;
@@ -148,7 +152,7 @@ internal static class BuddyCryoSpawn
 
         if (BuddyManager.All.Count > 0)
         {
-            _armed = false;
+            Disarm();
             YourBuddyPlugin.Log.LogInfo("[mgr] A buddy already exists - no cryo wake-up");
             return;
         }
@@ -178,7 +182,7 @@ internal static class BuddyCryoSpawn
         Transform? origin = station != null ? NpcVessels.InteriorOf(station) : null;
         if (origin == null)
         {
-            _armed = false;
+            Disarm();
             YourBuddyPlugin.Log.LogWarning($"[mgr] New game: {reason}, and no Shipyard station - no buddy. Use 'buddy_spawn'.");
             return;
         }
@@ -189,7 +193,7 @@ internal static class BuddyCryoSpawn
                 if (!_waitLogged) LogWaitOnce($"'{origin.name}'");
                 return;
             }
-            _armed = false;
+            Disarm();
             YourBuddyPlugin.Log.LogWarning($"[mgr] New game: {reason}, and '{origin.name}' is not loaded - no buddy. Use 'buddy_spawn'.");
             return;
         }
@@ -293,7 +297,7 @@ internal static class BuddyCryoSpawn
 
     private static BuddyBehaviour? Spawn(Vector3 position, Quaternion rotation, Transform frame)
     {
-        _armed = false;
+        Disarm();
         BuddyBehaviour? buddy = YourBuddyPlugin.SpawnBuddy(position, rotation);
         if (buddy == null)
         {
@@ -324,8 +328,12 @@ internal static class BuddyCryoSpawn
     {
         CryoPod? best = null;
         float bestSqr = float.MaxValue;
-        foreach (CryoPod pod in Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include))
+        // The pods belong to the loaded Shipyard scene. Room loading only toggles their content.
+        _spawnPods ??= Object.FindObjectsByType<CryoPod>(FindObjectsInactive.Include);
+        foreach (CryoPod pod in _spawnPods)
         {
+            if (pod == null) continue;
+
             float sqr = (pod.SpawnPos - near).sqrMagnitude;
             if (sqr >= bestSqr) continue;
 
@@ -333,6 +341,12 @@ internal static class BuddyCryoSpawn
             bestSqr = sqr;
         }
         return best;
+    }
+
+    private static void Disarm()
+    {
+        _armed = false;
+        _spawnPods = null;
     }
 
     private static PropCapsule? FindSavedCapsule(string? name, out CryoPod? reference)

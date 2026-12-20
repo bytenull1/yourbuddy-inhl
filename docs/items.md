@@ -36,7 +36,9 @@ A partly drained `ResourceContainer`, uneaten food, non-empty seed pack, charged
 oxygen candle is `Protected`, never `EmptyPackaging`.
 
 Item scans check the game's permission flag and the current filter before reading component state.
-Only the marked-rock rule reads the Unity object name. The scan still reads consumable state live.
+Sell eligibility uses the item signature and, for rocks, the object name. Tidying and trash-only
+play check the signature first, then read the first matching packaging component's current state
+when the signature does not settle the category.
 
 The tidy filter covers disposable items only (`Trash, EmptyPackaging` by default); the sell filter covers
 `TrashBoxes` by default with `Pipes`, `PlantHarvests` and `Ores` opt-in.

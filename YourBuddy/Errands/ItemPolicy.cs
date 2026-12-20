@@ -125,14 +125,7 @@ internal static class ItemPolicy
 
     public static ItemCategory Classify(in ItemFacts item)
     {
-        string sig = item.Signature ?? string.Empty;
-
-        if (sig is TrashSignature or "BROKEN_TABLET") return ItemCategory.Trash;
-        if (sig == TrashBoxSignature) return ItemCategory.TrashBox;
-        if (sig is MetalPipeSignature or PipeJointSignature) return ItemCategory.Pipe;
-        if (sig == HarvestedPlantSignature) return ItemCategory.PlantHarvest;
-        if (sig is OreSignature or RichOreSignature) return ItemCategory.Ore;
-        if (sig == RockSignature) return IsMarkedRock(item.Name) ? ItemCategory.Protected : ItemCategory.Ore;
+        if (ClassifySignature(item.Signature, item.Name) is { } category) return category;
 
         if (item.HasFood) return item.FoodUsages <= 0 ? ItemCategory.EmptyPackaging : ItemCategory.Protected;
         if (item.HasSeedPack) return item.Seeds <= 0 ? ItemCategory.EmptyPackaging : ItemCategory.Protected;
@@ -143,6 +136,17 @@ internal static class ItemPolicy
 
         return ItemCategory.Protected;
     }
+
+    internal static ItemCategory? ClassifySignature(string signature, string name) => signature switch
+    {
+        TrashSignature or "BROKEN_TABLET" => ItemCategory.Trash,
+        TrashBoxSignature => ItemCategory.TrashBox,
+        MetalPipeSignature or PipeJointSignature => ItemCategory.Pipe,
+        HarvestedPlantSignature => ItemCategory.PlantHarvest,
+        OreSignature or RichOreSignature => ItemCategory.Ore,
+        RockSignature => IsMarkedRock(name) ? ItemCategory.Protected : ItemCategory.Ore,
+        _ => null,
+    };
 
     /// <summary>
     /// Clearly disposable trash: literal trash or spent/empty packaging that the game marks CanTrash.
@@ -166,7 +170,7 @@ internal static class ItemPolicy
     {
         if (!item.CanSell || filter == SellItemFilter.None) return false;
 
-        return Classify(item) switch
+        return ClassifySignature(item.Signature, item.Name) switch
         {
             ItemCategory.TrashBox => (filter & SellItemFilter.TrashBoxes) != 0,
             ItemCategory.Pipe => (filter & SellItemFilter.Pipes) != 0,
