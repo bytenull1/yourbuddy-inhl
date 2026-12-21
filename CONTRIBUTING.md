@@ -34,7 +34,7 @@ More on logs: [docs/logging.md](docs/logging.md).
 1. Install the [.NET SDK](https://dotnet.microsoft.com/download) and own a copy of the game with
    [BepInEx 5](https://github.com/BepInEx/BepInEx/releases).
 2. Set `GameRoot` to the installation if the checkout is outside the game's `Mods/` folder.
-   You can also supply [local reference DLLs](YourBuddy/lib/README.md) for a build. YourBuddy is built
+   Without an installation, supply [local reference DLLs](YourBuddy/lib/README.md) for an offline build. YourBuddy is built
    on [NPC.Core](https://github.com/bytenull1/npc-core-inhl): clone it beside this repository
    (`../npc-core-inhl`) and both build together, or put its `NPC.Core.dll` into `YourBuddy/lib/` too.
    Builds restore the pinned `BepInEx.AssemblyPublicizer.MSBuild` package and generate a compile-only
@@ -77,7 +77,8 @@ The decompile and exports are the game developer's work and must never be commit
 ## Making a change
 
 - **Keep changes small** and focused on one problem.
-- **Build clean.** Debug and Release must both build; every warning is an error. `global.json` asks for
+- **Build clean.** Debug and Release must both build. YourBuddy treats warnings as errors except
+  `NU1900`, which remains visible when NuGet cannot fetch vulnerability data. `global.json` asks for
   any .NET 10 SDK; the project file pins the language version.
 - **Run the checks** that cover your change. See the [verification rules](AGENTS.md#3-code-conventions)
   for when to run the full suite or Stryker. CI runs `python tools/doccheck.py` and the
