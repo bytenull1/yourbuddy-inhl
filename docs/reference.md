@@ -366,6 +366,8 @@ resource controllers. It does not enable duties or alter purchase permissions.
 prints the active source from `agent.NavigationSource`. Toggling drops active plans immediately and
 calls `NavGraph.InvalidateGeneratedStation` when turning off, leaving `nodegraph.json` and player
 forks untouched. The HUD status panel shows the active source on its `Nav:` line.
+The option uses NPC.Core's generated preview graph at docked Map Builder campaign stations.
+Door permissions still apply to generated routes.
 
 **Which buddy.** A per-buddy command takes `@2` (a number), `@buddy2` (a name, case and spaces
 ignored) or `@all` anywhere among its arguments (`BuddyConsole.ForTargets`). Without one it goes to
