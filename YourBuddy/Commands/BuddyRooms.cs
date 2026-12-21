@@ -14,8 +14,12 @@ internal static class BuddyRooms
     /// </summary>
     private static readonly string[] OwnWords = ["buddy"];
 
-    internal static bool TryResolve(string lower, out StationRooms.Entry? room, out List<StationRooms.Entry>? several) =>
-        StationRooms.TryResolve(lower, out room, out several, OwnWords);
+    internal static bool TryResolve(string lower, out StationRooms.Entry? room, out List<StationRooms.Entry>? several)
+    {
+        BuddyBehaviour? focus = BuddyManager.Focus;
+        using NPC.Core.NpcRegistry.ActingScope _ = NPC.Core.NpcRegistry.Acting(focus != null ? focus.Agent : null);
+        return StationRooms.TryResolve(lower, out room, out several, OwnWords);
+    }
 
     internal static string Join(IEnumerable<StationRooms.Entry> entries) => StationRooms.Join(entries);
 
@@ -24,6 +28,8 @@ internal static class BuddyRooms
     /// </summary>
     internal static string Prompt()
     {
+        BuddyBehaviour? focus = BuddyManager.Focus;
+        using NPC.Core.NpcRegistry.ActingScope _ = NPC.Core.NpcRegistry.Acting(focus != null ? focus.Agent : null);
         StationRooms.Entry[] entries = StationRooms.Current(out string station);
         if (station.Length == 0) return "No station is docked, so there is nowhere to send me.";
 

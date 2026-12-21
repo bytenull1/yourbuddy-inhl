@@ -62,6 +62,7 @@ public static class BuddyCommands
     public static string GoToNode(BuddyBehaviour buddy, int nodeIndex)
     {
         if (Deaf(buddy) is { } dead) return dead;
+        using NpcRegistry.ActingScope _ = NpcRegistry.Acting(buddy.Agent);
         if (nodeIndex < 0 || nodeIndex >= NavGraph.NodeCount)
         {
             return "Node index out of range (0-" + (NavGraph.NodeCount - 1) + ")";
@@ -96,6 +97,7 @@ public static class BuddyCommands
 
     private static string WalkTo(BuddyBehaviour buddy, int[] nodes, string label)
     {
+        using NpcRegistry.ActingScope _ = NpcRegistry.Acting(buddy.Agent);
         // A dead-end node must not strand a whole room, and a failed search is not free.
         for (int i = 0; i < Math.Min(nodes.Length, MaxRoomTries); i++)
         {

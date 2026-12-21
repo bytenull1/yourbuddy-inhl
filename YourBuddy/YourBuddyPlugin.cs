@@ -66,6 +66,7 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
     public static ConfigEntry<float> ConfigAnomalyFrequency;
     // ReSharper disable once MemberCanBePrivate.Global
     public static ConfigEntry<float> ConfigMoveSpeed;
+    public static ConfigEntry<bool> ConfigGeneratedStationNavigation;
 
     internal static ItemPolicySettings ItemSettings { get; } = new();
 
@@ -196,6 +197,10 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
             "How long an order holds when OrderPersistence is Expires. Ignored otherwise.");
         ConfigMoveSpeed = Config.Bind("General", "MoveSpeed", 3.5f,
             "Default buddy movement speed in m/s.");
+        ConfigGeneratedStationNavigation = Config.Bind("Experimental", "GeneratedStationNavigation", false,
+            "Experimental: use NPC.Core's automatic navigation graph on docked Map Builder campaign stations " +
+            "instead of the player fork. Keep off unless testing. Never edits or overwrites nodegraph.json; " +
+            "can also be toggled with 'buddy_nav on|off|status'.");
         ConfigAnomalies = Config.Bind("Anomalies", "Anomalies", true,
             "Now and then the buddy does something strange or frightening, and you start to wonder whether it is " +
             "still the friend you woke up with. How far it goes follows the difficulty (see AnomalyDifficulty) and your " +

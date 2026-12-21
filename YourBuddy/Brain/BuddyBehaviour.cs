@@ -375,6 +375,7 @@ public sealed partial class BuddyBehaviour : MonoBehaviour, INpcBrain, INpcHider
 
         text.Append("\nPos: ").Append(transform.position.ToString("0.00", CultureInfo.InvariantCulture));
         if (agent.CurrentOwner != null) text.Append(", on ").Append(agent.CurrentOwner).Append(parked ? " (unloaded)" : "");
+        text.Append("\nNav: ").Append(agent.NavigationSource);
         text.Append('\n').Append(agent.DescribeSurroundings());
         // The timers are deadlines on Time.time. For a dead buddy they would count down with nothing behind them.
         if (IsDead)
@@ -420,6 +421,13 @@ public sealed partial class BuddyBehaviour : MonoBehaviour, INpcBrain, INpcHider
             : "";
         return "#" + Number + " " + Name + (focused ? " *" : "") + " - " + state +
                (agent.CurrentOwner != null ? ", on " + agent.CurrentOwner : "") + away;
+    }
+
+    internal void OnGeneratedNavToggled()
+    {
+        agent.DropPlan();
+        if (mode == BuddyMode.Route) FinishRoute();
+        statusTextAt = 0f;
     }
 
     private void OnDestroy() => BuddyManager.Unregister(this);

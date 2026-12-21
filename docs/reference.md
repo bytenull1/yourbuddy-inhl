@@ -352,7 +352,7 @@ The graph, gate and editor commands, `debug_level`, `ai_disable` and `ai_notarge
 still means `ai_disable npc`.
 
 The full command list is in the [README](../README.md#console-commands-reference); `buddy` prints it in
-game. `buddy_spawn`, `buddy_despawn`, `buddy_kill` and `buddy_list` are commands of their own
+game. `buddy_spawn`, `buddy_despawn`, `buddy_kill`, `buddy_list` and `buddy_nav` are commands of their own
 (`BuddyConsole.Singles`): they are used most. Each category (`buddy_order`, `buddy_anomaly`, `buddy_dev`)
 is one console command whose first non-`@` argument picks the subcommand (`BuddyConsole.Dispatch`). Why
 categories: about 30 flat `buddy_*` names made the console list hard to read. Commands live in
@@ -362,6 +362,10 @@ to see subcommands for the first argument.
 `buddy_dev drain <oxygen|fuel|energy>` lowers stored ship reserves to 20% through the game's
 resource controllers. It does not enable duties or alter purchase permissions.
 `buddy_dev goto` calls `FindPath` then `ApplyRouteOrder`, so `NavPath` changes must update it.
+`buddy_nav [on|off|status]` toggles `[Experimental] GeneratedStationNavigation` (default `false`) and
+prints the active source from `agent.NavigationSource`. Toggling drops active plans immediately and
+calls `NavGraph.InvalidateGeneratedStation` when turning off, leaving `nodegraph.json` and player
+forks untouched. The HUD status panel shows the active source on its `Nav:` line.
 
 **Which buddy.** A per-buddy command takes `@2` (a number), `@buddy2` (a name, case and spaces
 ignored) or `@all` anywhere among its arguments (`BuddyConsole.ForTargets`). Without one it goes to
