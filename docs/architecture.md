@@ -181,7 +181,7 @@ also writes the first buddy into the old single-buddy fields, so an older mod ve
 a sidecar without `Buddies` is read as one buddy (`BuddySaveFile.StatesOf`).
 
 Navigation graphs are generated in memory by NPC.Core and are never written to disk
-([navigation.md](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#generated-ship-and-station-navigation)).
+([navigation.md](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#1-the-model)).
 
 NPC.Core deletes sidecars with their save and sweeps orphans
 ([one-sidecar-per-mod](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#one-sidecar-per-mod)). A load reaches the buddy as
