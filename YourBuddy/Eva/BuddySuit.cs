@@ -341,6 +341,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         Airlock? airlock = PickAirlock();
         if (airlock == null) return body.Name + " cannot go outside: no airlock here opens to the outside";
 
+        body.StopErrand("you asked me to go outside");
         EndRun();
         run = new EvaRun(this, body);
         return run.Begin(airlock);
@@ -360,6 +361,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         Airlock? airlock = PickAirlock();
         if (airlock == null) return body.Name + " cannot find an airlock to come in through";
 
+        body.StopErrand("you asked me to come inside");
         EndRun();
         run = new EvaRun(this, body);
         return run.BeginInside(airlock);
@@ -454,6 +456,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         {
             if (Suited) return body.Name + " is already wearing a suit";
 
+            body.StopErrand("you asked me to suit up");
             EndRun();
             run = new EvaRun(this, body);
             return run.BeginSurvival(playerOrdered: true)
@@ -477,6 +480,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
 
         if (WhyKeepSuitOn() is { } keep) return body.Name + " keeps the suit on - " + keep;
 
+        body.StopErrand("you asked me to take the suit off");
         TakeOff("you asked");
         return body.Name + " took the suit off";
     }

@@ -45,7 +45,10 @@ public sealed partial class BuddyBehaviour : IErrandBody
     internal string StartTidyNow() => tidying.StartNow("No tidying: ");
     internal string StartSellNow() => selling.StartNow("No selling: ");
     internal string StartPlayNow() => play.StartNow("No play: ");
-    internal string StartSuitFetchNow() => suitFetch.StartNow("No suit fetch: ");
+    internal string StartSuitFetchNow() =>
+        suitFetch.ActiveLegDescription(reachTask) is { } doing
+            ? Name + " is already " + doing
+            : suitFetch.StartNow("No suit fetch: ");
     internal string StartTerminalNow(string which) => lifeSupport.StartNow(which);
     internal string StartOutsideNow() => suit.StartOutsideNow();
     internal string StartInsideNow() => suit.StartInsideNow();
@@ -165,8 +168,17 @@ public sealed partial class BuddyBehaviour : IErrandBody
     }
 
     void IErrandBody.FinishRoute() => FinishRoute();
-    string? IErrandBody.BusyForCommand() => BusyForCommand();
-    string? IErrandBody.BusyForAirlockCommand() => BusyForCommand(outsideOk: true);
+    string? IErrandBody.BusyForCommand() => BusyForCommand(preemptErrand: true);
+    string? IErrandBody.BusyForAirlockCommand() => BusyForCommand(preemptErrand: true, outsideOk: true);
+
+    void IErrandBody.StopErrand(string why)
+    {
+        if (reachTask == null) return;
+        string doing = reachTask.Describe();
+        DropReachTask();
+        agent.DropPlan();
+        YourBuddyPlugin.Log.LogInfo($"[ai] Stopped {doing} - {why}");
+    }
     bool IErrandBody.IsOutside => agent.IsOutside;
     float IErrandBody.WalkSpeed => agent.WalkSpeed;
     bool IErrandBody.Floating => agent.Floating;

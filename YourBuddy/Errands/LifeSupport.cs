@@ -128,9 +128,18 @@ internal sealed class LifeSupport(IErrandBody body)
         // IsAboardPlayerShip is false without a player ship.
         SpaceShip ship = GameManager.Instance.PlayerShip!;
         Controller? controller = kind == TerminalKind.Oxygen ? FindTerminal<OxygenController>(ship) : FindTerminal<ClimateController>(ship);
-        return TryStartTerminal(kind, controller, "you asked", true, out string report)
-            ? body.Name + " " + report
-            : "Not switching on the " + TerminalName(kind) + ": " + report;
+        ErrandLeg? prior = body.Leg;
+        string? priorDesc = prior?.Describe();
+        if (TryStartTerminal(kind, controller, "you asked", true, out string report))
+        {
+            if (prior != null && body.Leg != prior)
+            {
+                prior.End();
+                YourBuddyPlugin.Log.LogInfo($"[ai] Stopped {priorDesc} - you asked for the {TerminalName(kind)}");
+            }
+            return body.Name + " " + report;
+        }
+        return "Not switching on the " + TerminalName(kind) + ": " + report;
     }
 
     /// <summary>

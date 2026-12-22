@@ -27,6 +27,8 @@ internal sealed class SuitFetchErrand(IErrandBody body, BuddySuit suit) : Errand
 
     public override bool Resuming => fetchTry.Resuming;
 
+    internal string? ActiveLegDescription(ErrandLeg? leg) => leg is FetchLeg or HomeLeg ? leg.Describe() : null;
+
     public override bool Enabled => YourBuddyPlugin.ConfigEvaSuit.Value && YourBuddyPlugin.ConfigSuitFetch.Value;
     public override float Interval => FetchInterval;
     public override float RetryDelay => FetchRetryDelay;

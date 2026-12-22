@@ -71,6 +71,11 @@ internal interface IErrandBody
     /// The same for the airlock orders (outside, inside, the suit), which also run outside.
     /// </summary>
     string? BusyForAirlockCommand();
+
+    /// <summary>
+    /// Ends any active errand leg so a direct player command can take over, releasing carried items.
+    /// </summary>
+    void StopErrand(string why);
     /// <summary>
     /// Outside the airlocks. npc-core:docs/invariants.md#an-airlock-is-crossed-by-its-cycle
     /// </summary>
@@ -194,11 +199,22 @@ internal abstract class Errand(IErrandBody body)
         if (busy != null) return busy;
 
         // An order is not held back by what failed or was skipped earlier.
+        ErrandLeg? prior = Body.Leg;
+        string? priorDesc = prior?.Describe();
         Skips.Ignore = true;
         planAtOnce = true;
         try
         {
-            return TryStart(out string report) ? Body.Name + " " + report : refused + report;
+            if (TryStart(out string report))
+            {
+                if (prior != null && Body.Leg != prior)
+                {
+                    prior.End();
+                    YourBuddyPlugin.Log.LogInfo($"[ai] Stopped {priorDesc} - you gave me a command");
+                }
+                return Body.Name + " " + report;
+            }
+            return refused + report;
         }
         finally
         {
