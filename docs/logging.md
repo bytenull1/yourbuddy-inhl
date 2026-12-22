@@ -36,7 +36,7 @@ every NPC mod ([NPC.Core logging](https://github.com/bytenull1/npc-core-inhl/blo
 | `[probe]` | NPC.Core `NavProbe`, `SceneScan` | probe mask, gate inventory, gate-frame audits, full buffers, scene rescans |
 | `[anomaly]` | `AnomalyDirector`, `BuddyBehaviour.Anomaly.cs`, `ScareSounds` | anomalies started and ended, lines said, a vanish waiting to come back; draws that did not fit and sounds found at level 2 |
 | `[mgr]` | `BuddyManager`, `BuddyCryoSpawn` | spawns, restoring buddies from a save, the new-game wake-up |
-| `[editor]` | NPC.Core `NodeEditor` | node and link placement |
+| `[editor]` | NPC.Core `NodeEditor` | overlay toggle and diagnostics |
 | `[mod]` | plugin entry | startup, spawns |
 
 NPC.Core logs the moments it owns under its own tags ([its logging](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/logging.md#2-sources-and-tags)):

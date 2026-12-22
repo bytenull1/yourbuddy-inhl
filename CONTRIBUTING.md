@@ -125,10 +125,6 @@ Follow the [shared versioning rules](https://github.com/bytenull1/npc-core-inhl/
 When YourBuddy starts using a new NPC.Core API, rebuild against the NPC.Core release that introduced
 it and verify the minimum version embedded in its `BepInDependency` attribute.
 
-### Changing the shipped nav graph
-
-The graph ships with NPC.Core; see [its CONTRIBUTING](https://github.com/bytenull1/npc-core-inhl/blob/main/CONTRIBUTING.md#changing-the-shipped-nav-graph).
-
 ### Saves
 
 Never write mod state into the game's own save - use the `.buddy` sidecar, which NPC.Core writes. Uninstalling the mod must

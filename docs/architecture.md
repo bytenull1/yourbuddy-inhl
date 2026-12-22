@@ -180,8 +180,8 @@ Mode, orders and stress are not saved: a loaded buddy is in Follow, with no orde
 also writes the first buddy into the old single-buddy fields, so an older mod version restores that one;
 a sidecar without `Buddies` is read as one buddy (`BuddySaveFile.StatesOf`).
 
-The nav graph is NPC.Core's, in `BepInEx/config/NPC.Core/`
-([navigation.md §1](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#where-the-nodes-come-from)).
+Navigation graphs are generated in memory by NPC.Core and are never written to disk
+([navigation.md](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#generated-ship-and-station-navigation)).
 
 NPC.Core deletes sidecars with their save and sweeps orphans
 ([one-sidecar-per-mod](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#one-sidecar-per-mod)). A load reaches the buddy as

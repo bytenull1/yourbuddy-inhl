@@ -13,7 +13,6 @@ internal sealed class BuddyAgentSettings(BuddyBehaviour? buddy) : NpcAgentSettin
     public override bool KeepOutOfSpace => YourBuddyPlugin.ConfigPreventSpace.Value;
     public override bool Mortal => YourBuddyPlugin.ConfigMortal.Value;
     public override bool DebugVisuals => YourBuddyPlugin.ConfigDebugVisuals.Value;
-    public override bool UseGeneratedStationNavigation => YourBuddyPlugin.ConfigGeneratedStationNavigation.Value;
 
     // A suited buddy breathes its own air and may route through Outdoor nodes. docs/eva.md
     public override bool Suited => buddy != null && buddy.SuitSuited;

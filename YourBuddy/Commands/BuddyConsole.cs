@@ -50,7 +50,7 @@ internal static class BuddyConsole
         }),
         ["buddy_kill"] = PerBuddy("[force]", "kill it, pushed away from you", Kill),
         ["buddy_list"] = new("", "the buddies, their numbers and names; * marks the one commands go to", List),
-        ["buddy_nav"] = new("[on|off|status]", "toggle experimental automatic station routing for buddies (keeps player graphs untouched)", NavMode),
+        ["buddy_nav"] = new("[status]", "show the active navigation source for the focused buddy", NavMode),
     };
 
     internal static void Register()
@@ -112,7 +112,7 @@ internal static class BuddyConsole
         foreach (var (name, sub) in Singles)
         {
             NpcConsole.Register(Owner, name, WhileRunning(sub.Run), sub.Args,
-                name == "buddy_nav" ? ["on", "off", "status"] : null);
+                name == "buddy_nav" ? ["status"] : null);
         }
 
         foreach (Category category in Categories)
@@ -124,28 +124,13 @@ internal static class BuddyConsole
         _registered = true;
     }
 
-    private static void NavMode(string[] args)
+    private static void NavMode(string[] _)
     {
-        if (args.Length > 0 && !string.Equals(args[0], "status", StringComparison.OrdinalIgnoreCase))
-        {
-            bool next = NpcConsole.Toggle(args, 0, YourBuddyPlugin.ConfigGeneratedStationNavigation.Value);
-            bool changed = next != YourBuddyPlugin.ConfigGeneratedStationNavigation.Value;
-            YourBuddyPlugin.ConfigGeneratedStationNavigation.Value = next;
-            if (changed)
-            {
-                foreach (BuddyBehaviour b in BuddyManager.Snapshot())
-                {
-                    if (b != null) b.OnGeneratedNavToggled();
-                }
-                if (!next) NPC.Core.Navigation.NavGraph.InvalidateGeneratedStation("disabled by buddy_nav off");
-            }
-        }
-
         BuddyBehaviour? focus = BuddyManager.Focus;
         string source = focus != null && focus.Agent != null
             ? focus.Agent.NavigationSource
-            : (YourBuddyPlugin.ConfigGeneratedStationNavigation.Value ? "generated (no buddy spawned)" : "authored/bundled (no buddy spawned)");
-        Print($"Generated station routing: {(YourBuddyPlugin.ConfigGeneratedStationNavigation.Value ? "ON" : "OFF")} | Active source: {source}");
+            : "generated (no buddy spawned)";
+        Print($"Active navigation source: {source}");
     }
 
     private static Action<string[]> WhileRunning(Action<string[]> run) => args =>

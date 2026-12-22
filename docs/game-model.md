@@ -26,7 +26,7 @@ also have those components and start with their occupied displays on. `CrioCapsu
 YourBuddy uses the nearest shut sibling with the same body mesh and door hierarchy. It opens the
 door visually and records the capsule in its sidecar. The pod animator slides the door to local z −0.061, then
 lifts it to y 1.08, each phase 1/0.8 s (`CryoPodAnimator.cs:85-113`). Capsules stand on a 0.62 m deck
-reached by stairs at its north end (bundled nodes #274–#276).
+reached by stairs at its north end.
 The new-game spawn records the loaded Shipyard's pods, including the inactive ones. Room loading
 activates existing capsules. Each tick still checks the nearest pod using current positions and
 checks which sibling doors are shut. The pod list is released when the spawn ends or the world resets.
@@ -35,5 +35,4 @@ checks which sibling doors are shut. The pod list is released when the spawn end
 [mod-state-never-enters-the-vanilla-save](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#mod-state-never-enters-the-vanilla-save).
 The pod asks for a name only while the nickname is empty or `Unknown`, and saves at once on confirm.
 
-The station origin, `ShipyardStationParts` (0, 0, 26.87), is the `YardHallway` floor (bundled nodes
-#228, #231).
+The station origin, `ShipyardStationParts` (0, 0, 26.87), is the `YardHallway` floor.

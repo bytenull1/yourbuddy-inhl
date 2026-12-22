@@ -423,12 +423,5 @@ public sealed partial class BuddyBehaviour : MonoBehaviour, INpcBrain, INpcHider
                (agent.CurrentOwner != null ? ", on " + agent.CurrentOwner : "") + away;
     }
 
-    internal void OnGeneratedNavToggled()
-    {
-        agent.DropPlan();
-        if (mode == BuddyMode.Route) FinishRoute();
-        statusTextAt = 0f;
-    }
-
     private void OnDestroy() => BuddyManager.Unregister(this);
 }
