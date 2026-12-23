@@ -128,15 +128,11 @@ internal sealed class LifeSupport(IErrandBody body)
         // IsAboardPlayerShip is false without a player ship.
         SpaceShip ship = GameManager.Instance.PlayerShip!;
         Controller? controller = kind == TerminalKind.Oxygen ? FindTerminal<OxygenController>(ship) : FindTerminal<ClimateController>(ship);
-        ErrandLeg? prior = body.Leg;
-        string? priorDesc = prior?.Describe();
-        if (TryStartTerminal(kind, controller, "you asked", true, out string report))
+        string report = "";
+        if (body.TryPreemptLeg(
+                () => TryStartTerminal(kind, controller, "you asked", true, out report),
+                $"you asked for the {TerminalName(kind)}"))
         {
-            if (prior != null && body.Leg != prior)
-            {
-                prior.End();
-                YourBuddyPlugin.Log.LogInfo($"[ai] Stopped {priorDesc} - you asked for the {TerminalName(kind)}");
-            }
             return body.Name + " " + report;
         }
         return "Not switching on the " + TerminalName(kind) + ": " + report;
@@ -223,13 +219,16 @@ internal sealed class LifeSupport(IErrandBody body)
                    $"{env.Data.Temperature / 100f:0.0}C{(badTemperature ? " BAD" : "")}" +
                    (lowOxygen || badTemperature ? " - wants a unit on" : " - fine");
         }
-        StringBuilder builder = new(text);
+        StringBuilder? builder = null;
         for (int i = 0; i < terminalRetryAt.Length; i++)
         {
             float wait = terminalRetryAt[i] - Time.time;
-            if (wait > 0f) builder.Append($"; {TerminalName((TerminalKind)i)} retry in {wait:0}s");
+            if (wait <= 0f) continue;
+
+            builder ??= new StringBuilder(text);
+            builder.Append($"; {TerminalName((TerminalKind)i)} retry in {wait:0}s");
         }
-        return builder.ToString();
+        return builder != null ? builder.ToString() : text;
     }
 
     /// <summary>

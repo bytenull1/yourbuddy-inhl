@@ -64,6 +64,92 @@ internal static class Items
     }
 
     /// <summary>
+    /// Sorts `items` nearest-first around `origin` without allocating a closure or delegate when
+    /// `position` is a static lambda. Main-thread only.
+    /// </summary>
+    public static void SortByDistance<T>(
+        List<T> items,
+        Vector3 origin,
+        Func<T, Vector3> position,
+        bool flat = true,
+        bool shuffleNearest = false)
+    {
+        if (items.Count > 1)
+        {
+            DistanceComparer<T>.Sort(items, origin, position, flat);
+            if (shuffleNearest) ShuffleNearest(items);
+        }
+    }
+
+    private sealed class DistanceComparer<T> : IComparer<T>
+    {
+        private static readonly DistanceComparer<T> Instance = new();
+        private Vector3 origin;
+        private Func<T, Vector3>? position;
+        private bool flat;
+
+        internal static void Sort(List<T> items, Vector3 origin, Func<T, Vector3> position, bool flat)
+        {
+            Instance.origin = origin;
+            Instance.position = position;
+            Instance.flat = flat;
+            try
+            {
+                items.Sort(Instance);
+            }
+            finally
+            {
+                Instance.position = null;
+            }
+        }
+
+        public int Compare(T x, T y)
+        {
+            if (position == null) return 0;
+
+            Vector3 ax = position(x);
+            Vector3 ay = position(y);
+            float da = flat ? FlatDistanceSq(ax, origin) : (ax - origin).sqrMagnitude;
+            float db = flat ? FlatDistanceSq(ay, origin) : (ay - origin).sqrMagnitude;
+            return da.CompareTo(db);
+        }
+    }
+
+    /// <summary>
+    /// Draws an index in `[0, count)` proportional to `weight(items[i])`, or 0 when total weight is non-positive.
+    /// </summary>
+    public static int WeightedPickIndex<T>(IReadOnlyList<T> items, int count, Func<T, float> weight)
+    {
+        float total = 0f;
+        for (int i = 0; i < count; i++) total += weight(items[i]);
+
+        if (total <= 0f) return 0;
+
+        float roll = Random.value * total;
+        for (int i = 0; i < count; i++)
+        {
+            roll -= weight(items[i]);
+            if (roll <= 0f) return i;
+        }
+        return count - 1;
+    }
+
+    /// <summary>
+    /// World-space AABB enclosing an oriented DetectionBox on `frame`.
+    /// </summary>
+    public static Bounds DetectionBoxBounds(Transform frame, DetectionBox box)
+    {
+        Vector3 center = frame.position + frame.TransformDirection(box.centerOffset);
+        Vector3 right = frame.right * box.size.x;
+        Vector3 up = frame.up * box.size.y;
+        Vector3 forward = frame.forward * box.size.z;
+        return new Bounds(center, new Vector3(
+            Mathf.Abs(right.x) + Mathf.Abs(up.x) + Mathf.Abs(forward.x),
+            Mathf.Abs(right.y) + Mathf.Abs(up.y) + Mathf.Abs(forward.y),
+            Mathf.Abs(right.z) + Mathf.Abs(up.z) + Mathf.Abs(forward.z)));
+    }
+
+    /// <summary>
     /// Why an item at `now` is no longer the one planned for at `planned`, or null.
     /// </summary>
     public static string? MovedBlocker(Vector3 now, Vector3 planned) =>
@@ -266,15 +352,17 @@ internal static class Items
     {
         NearbyContainers.Clear();
         CheckedContainers.Clear();
+        float coarseSq = (radius + 3f) * (radius + 3f);
+        float radiusSq = radius * radius;
         foreach (Door door in SceneScan.ThisFrame<Door>())
         {
             Transform? root = ContainerOf(door, out InstantItemDetector? contents);
-            if (root == null || !CheckedContainers.Add(root)) continue;
+            if (root == null || !CheckedContainers.Add(root) || FlatDistanceSq(root.position, here) > coarseSq) continue;
 
             root.GetComponentsInChildren(false, ContainerDoors);
             Vector3 face = DoorFacePoint(ContainerDoors);
             // Both were found together.
-            if (FlatDistanceSq(face, here) <= radius * radius) NearbyContainers.Add(new ContainerSpot(root, contents!, face));
+            if (FlatDistanceSq(face, here) <= radiusSq) NearbyContainers.Add(new ContainerSpot(root, contents!, face));
         }
         ContainerDoors.Clear();
         CheckedContainers.Clear();
@@ -333,10 +421,11 @@ internal static class Items
     /// Door.Open, which the player's Door.Switch calls. Plays the sound and animation and fires the
     /// scene's OnOpen wiring (fridge light and freezer, hiding spot). docs/snacks.md §1
     /// </summary>
-    public static void OpenContainerDoors(Door[] doors, List<Door> opened, string name)
+    public static void OpenContainerDoors(IReadOnlyList<Door> doors, List<Door> opened, string name)
     {
-        foreach (Door door in doors)
+        for (int i = 0; i < doors.Count; i++)
         {
+            Door door = doors[i];
             if (door == null || door.Opened) continue;
 
             door.Open();

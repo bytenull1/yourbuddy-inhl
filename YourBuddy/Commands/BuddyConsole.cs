@@ -78,7 +78,7 @@ internal static class BuddyConsole
                 (b, rest) => rest.Length < 1 ? "Usage: buddy_order terminal <oxygen|climate> [@who]" : BuddyCommands.Terminal(b, rest[0])),
             ["resources"] = new("[oxygen|fuel|energy|buying [on|off]] | [limit <amount>]",
                 "show or change the resource duties every buddy shares",
-                args => Print(BuddyCommands.Resources(Array.FindAll(args, a => !a.StartsWith("@", StringComparison.Ordinal))))),
+                args => Print(BuddyCommands.Resources(Array.FindAll(args, static a => !a.StartsWith("@", StringComparison.Ordinal))))),
             ["password"] = new("<code>", "tell every buddy a door code",
                 args => Print(args.Length < 1 ? "Usage: buddy_order password <code>" : BuddyCommands.GivePassword(args[0]))),
         }));

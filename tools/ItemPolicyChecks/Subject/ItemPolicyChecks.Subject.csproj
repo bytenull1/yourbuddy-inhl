@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ItemPolicyChecks" />
+    <Compile Include="../../../YourBuddy/Commands/DialogSettingsPage.cs" Link="DialogSettingsPage.cs" />
     <Compile Include="../../../YourBuddy/Errands/ItemPolicy.cs" Link="ItemPolicy.cs" />
     <Compile Include="../../../YourBuddy/Errands/ItemPolicyMenu.cs" Link="ItemPolicyMenu.cs" />
   </ItemGroup>

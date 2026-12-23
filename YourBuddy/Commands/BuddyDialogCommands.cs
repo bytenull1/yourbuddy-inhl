@@ -62,8 +62,8 @@ internal static class BuddyDialogCommands
         {
             // Only a group's replies need a name each to tell them apart.
             return targets.Count > 1
-                ? ForAll(targets, b => b.Name + ": " + b.ConversationStatus)
-                : ForAll(targets, b => b.ConversationStatus);
+                ? ForAll(targets, static b => b.Name + ": " + b.ConversationStatus)
+                : ForAll(targets, static b => b.ConversationStatus);
         }
 
         // Do not turn a negated request into the action it forbids.

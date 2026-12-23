@@ -117,7 +117,7 @@ public sealed partial class BuddyBehaviour
             urgeReport = "nothing worth doing";
             return;
         }
-        urgeScores.Sort((a, b) => b.Score.CompareTo(a.Score));
+        urgeScores.Sort(static (a, b) => b.Score.CompareTo(a.Score));
         BuildUrgeReport();
         if (NpcLog.Level >= 2) TraceDecider("weighing: " + urgeReport);
         pickAttempt = 0;
@@ -201,22 +201,9 @@ public sealed partial class BuddyBehaviour
     /// One of the best UrgePickTop, drawn with weight score^UrgeSharpness. This is where two identical
     /// situations stop producing identical behaviour. docs/behaviour.md §3
     /// </summary>
-    private int SampleUrge()
-    {
-        int top = Mathf.Min(UrgePickTop, urgeScores.Count);
-        float total = 0f;
-        for (int i = 0; i < top; i++) total += Mathf.Pow(urgeScores[i].Score, UrgeSharpness);
-
-        if (total <= 0f) return 0;
-
-        float roll = Random.value * total;
-        for (int i = 0; i < top; i++)
-        {
-            roll -= Mathf.Pow(urgeScores[i].Score, UrgeSharpness);
-            if (roll <= 0f) return i;
-        }
-        return top - 1;
-    }
+    private int SampleUrge() =>
+        Items.WeightedPickIndex(urgeScores, Mathf.Min(UrgePickTop, urgeScores.Count),
+            static entry => Mathf.Pow(entry.Score, UrgeSharpness));
 
     /// <summary>
     /// Starts the task an urge stands for. False when it turned out to be impossible, which costs a
@@ -363,7 +350,7 @@ public sealed partial class BuddyBehaviour
             _ => 1f,
         };
         Add(urge, weight, need, Opportunity(chance.Nearest), readiness,
-            $"{chance.Count} within {chance.Nearest:0.0}m");
+            NpcLog.Level >= 1 ? $"{chance.Count} within {chance.Nearest:0.0}m" : "");
     }
 
     /// <summary>
@@ -384,7 +371,7 @@ public sealed partial class BuddyBehaviour
             float wandered = Time.time - boutSince;
             Add(Urge.Follow, 0.3f, sameLevel ? Mathf.Clamp01(0.5f + toPlayer.magnitude / 40f) : 1f, 1f,
                 BoutReadiness(wandered, boutLength),
-                $"wandering {wandered:0}s of {boutLength:0}, you are {toPlayer.magnitude:0.0}m away");
+                NpcLog.Level >= 1 ? $"wandering {wandered:0}s of {boutLength:0}, you are {toPlayer.magnitude:0.0}m away" : "");
             return;
         }
         if (mode != BuddyMode.Follow)
@@ -414,8 +401,10 @@ public sealed partial class BuddyBehaviour
         string? owner = NavGraph.NearestActiveNodeOwner(transform.position, DecideNodeOwnerRadius);
         float followed = Time.time - boutSince;
         Add(Urge.Wander, 0.3f, 1f, owner != null ? 1f : 0f, BoutReadiness(followed, boutLength),
-            owner != null ? $"followed you {followed:0}s of {boutLength:0}, nodes of '{owner}' here"
-                          : $"no node within {DecideNodeOwnerRadius:0}m");
+            NpcLog.Level >= 1
+                ? (owner != null ? $"followed you {followed:0}s of {boutLength:0}, nodes of '{owner}' here"
+                                 : $"no node within {DecideNodeOwnerRadius:0}m")
+                : "");
     }
 
     /// <summary>
@@ -512,17 +501,19 @@ public sealed partial class BuddyBehaviour
     /// </summary>
     private string Runners() => FormatUrgeScores(Mathf.Min(UrgePickTop, urgeScores.Count));
 
+    private static readonly StringBuilder UrgeText = new(128);
+
     private string FormatUrgeScores(int count)
     {
-        StringBuilder text = new();
+        UrgeText.Clear();
         for (int i = 0; i < count; i++)
         {
-            if (i > 0) text.Append(", ");
+            if (i > 0) UrgeText.Append(", ");
 
             Weighed entry = urgeScores[i];
-            text.Append(UrgeName(entry.Urge)).Append(' ').Append(entry.Score.ToString("0.00", CultureInfo.CurrentCulture));
+            UrgeText.Append(UrgeName(entry.Urge)).Append(' ').Append(entry.Score.ToString("0.00", CultureInfo.CurrentCulture));
         }
-        return text.ToString();
+        return UrgeText.ToString();
     }
 
     /// <summary>

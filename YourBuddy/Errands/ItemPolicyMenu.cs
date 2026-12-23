@@ -7,7 +7,7 @@ namespace YourBuddy;
 /// Talk-window page for toggling which item categories Buddy may tidy or sell.
 /// Changes apply to the current save. docs/items.md
 /// </summary>
-internal sealed class ItemPolicyMenu(ItemPolicySettings settings)
+internal sealed class ItemPolicyMenu
 {
     private static readonly (string Label, TidyItemFilter Flag)[] TidyRows =
     [
@@ -23,71 +23,45 @@ internal sealed class ItemPolicyMenu(ItemPolicySettings settings)
         ("Sell ores", SellItemFilter.Ores),
     ];
 
-    internal bool Open { get; private set; }
-    internal bool KeepPage { get; private set; }
-    private readonly Dictionary<string, (Action Run, string Reply)> actions = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyList<string>? displayed;
-    private (TidyItemFilter Tidy, SellItemFilter Sell) displayedFilters;
+    private readonly DialogSettingsPage<(TidyItemFilter Tidy, SellItemFilter Sell)> page;
 
-    internal IReadOnlyList<string> Commands(IReadOnlyList<string> normal)
+    internal ItemPolicyMenu(ItemPolicySettings settings)
     {
-        if (!Open) return [.. normal, "Items"];
+        page = new(
+            "Items",
+            "Choose what Buddy may tidy or sell.",
+            () => (settings.Tidy, settings.Sell),
+            (state, add) => BuildRows(settings, state, add));
+    }
 
-        TidyItemFilter tidy = settings.Tidy;
-        SellItemFilter sell = settings.Sell;
-        if (displayed != null && displayedFilters == (tidy, sell)) return displayed;
+    internal bool Open => page.Open;
+    internal bool KeepPage => page.KeepPage;
+    internal IReadOnlyList<string> Commands(IReadOnlyList<string> normal) => page.Commands(normal);
+    internal string? Answer(string text) => page.Answer(text);
+    internal void Reset() => page.Reset();
 
-        actions.Clear();
-        List<string> labels = [];
-
+    private static void BuildRows(
+        ItemPolicySettings settings,
+        (TidyItemFilter Tidy, SellItemFilter Sell) state,
+        Action<string, Func<string>> add)
+    {
         foreach ((string name, TidyItemFilter flag) in TidyRows)
         {
-            bool on = (tidy & flag) != 0;
-            string label = $"{name}: {(on ? "on" : "off")}";
-            labels.Add(label);
-            actions[label] = (() => settings.Tidy ^= flag, $"{name} {(on ? "off" : "on")}.");
+            DialogSettingsPage<(TidyItemFilter, SellItemFilter)>.AddToggle(
+                add, name, (state.Tidy & flag) != 0, () => settings.Tidy ^= flag);
         }
 
         foreach ((string name, SellItemFilter flag) in SellRows)
         {
-            bool on = (sell & flag) != 0;
-            string label = $"{name}: {(on ? "on" : "off")}";
-            labels.Add(label);
-            actions[label] = (() => settings.Sell ^= flag, $"{name} {(on ? "off" : "on")}.");
+            DialogSettingsPage<(TidyItemFilter, SellItemFilter)>.AddToggle(
+                add, name, (state.Sell & flag) != 0, () => settings.Sell ^= flag);
         }
 
-        labels.Add("Defaults");
-        actions["Defaults"] = (() =>
+        add("Defaults", () =>
         {
             settings.Tidy = TidyItemFilter.Default;
             settings.Sell = SellItemFilter.Default;
-        }, "Item rules reset to defaults (disposable trash and trash boxes only).");
-
-        displayedFilters = (tidy, sell);
-        return displayed = labels;
-    }
-
-    internal string? Answer(string text)
-    {
-        text = text.Trim();
-        if (text.Equals("items", StringComparison.OrdinalIgnoreCase))
-        {
-            Open = KeepPage = true;
-            return "Choose what Buddy may tidy or sell.";
-        }
-        if (!Open || !actions.TryGetValue(text, out (Action Run, string Reply) entry))
-        {
-            Reset();
-            return null;
-        }
-        entry.Run();
-        return entry.Reply;
-    }
-
-    internal void Reset()
-    {
-        Open = KeepPage = false;
-        actions.Clear();
-        displayed = null;
+            return "Item rules reset to defaults (disposable trash and trash boxes only).";
+        });
     }
 }

@@ -145,6 +145,16 @@ internal sealed class EvaRun(BuddySuit suit, IErrandBody body)
     }
 
     private static readonly List<Vector3> NodeBuffer = [];
+    private static Airlock? cachedStandAirlock;
+    private static Vector3 cachedStandPoint;
+    private static float cachedStandUntil;
+    private const float StandPointCacheSeconds = 0.5f;
+
+    internal static void ResetScene()
+    {
+        cachedStandAirlock = null;
+        cachedStandUntil = 0f;
+    }
     /// <summary>
     /// Without a node inside the chamber volume, one this near its centre stands for it.
     /// </summary>
@@ -157,6 +167,10 @@ internal sealed class EvaRun(BuddySuit suit, IErrandBody body)
     /// </summary>
     internal static Vector3 StandPoint(Airlock airlock)
     {
+        if (airlock == cachedStandAirlock && cachedStandAirlock != null && Time.time < cachedStandUntil)
+        {
+            return cachedStandPoint;
+        }
         Vector3 center = NpcDoors.ChamberCenter(airlock);
         NavGraph.CollectActiveNodes(NodeBuffer);
         Vector3 best = center;
@@ -174,6 +188,9 @@ internal sealed class EvaRun(BuddySuit suit, IErrandBody body)
             bestSqr = sqr;
             bestInside = inside;
         }
+        cachedStandAirlock = airlock;
+        cachedStandPoint = best;
+        cachedStandUntil = Time.time + StandPointCacheSeconds;
         return best;
     }
 

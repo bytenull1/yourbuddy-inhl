@@ -18,9 +18,18 @@ internal static partial class ResourceStorage
         new(-.8f, 0, 0), new(.8f, 0, 0), new(0, 0, -.8f), new(0, 0, .8f),
         new(-.4f, 0, -.4f), new(-.4f, 0, .4f), new(.4f, 0, -.4f), new(.4f, 0, .4f)];
     private static readonly ResourceProbeBudget ProbeBudget = new(4);
+    private static readonly int RestrictedLayer = LayerMask.NameToLayer("PlaceRestriction");
     internal static bool MayProbe() => ProbeBudget.Take(Time.frameCount);
 
-    internal static string LastBlocker { get; private set; } = "no supported floor";
+    private static string lastBlocker = "no supported floor";
+    private static Collider? lastBlockerHit;
+
+    internal static void ResetScene() => lastBlockerHit = null;
+
+    internal static string LastBlocker =>
+        lastBlockerHit != null
+            ? $"blocked by {lastBlockerHit.name} (layer {lastBlockerHit.gameObject.layer})"
+            : lastBlocker;
 
     internal static Vector3 Clearance(Vector3 size)
     {
@@ -36,7 +45,7 @@ internal static partial class ResourceStorage
         {
             foreach (Vector3 offset in Offsets) points.Add(node + offset);
         }
-        points.Sort((a, b) => (a - near).sqrMagnitude.CompareTo((b - near).sqrMagnitude));
+        Items.SortByDistance(points, near, static p => p, flat: false);
     }
 
     internal static bool FindFloor(Vector3 point, out RaycastHit floor, bool shipOnly = true)
@@ -73,19 +82,29 @@ internal static partial class ResourceStorage
         int count = Physics.OverlapBoxNonAlloc(center, half, Overlaps, Quaternion.identity,
             ~0, QueryTriggerInteraction.Collide);
         if (count == Overlaps.Length) return Blocked("overlap buffer full");
-        int restricted = LayerMask.NameToLayer("PlaceRestriction");
         int solidMask = item != null ? NavProbe.CollisionMaskFor(item.gameObject.layer) : NavProbe.ProbeLayers;
         for (int i = 0; i < count; i++)
         {
             Collider hit = Overlaps[i];
             if (item != null && hit.transform.IsChildOf(item)) continue;
-            if ((!hit.isTrigger && (solidMask & (1 << hit.gameObject.layer)) != 0) || hit.gameObject.layer == restricted ||
+            if ((!hit.isTrigger && (solidMask & (1 << hit.gameObject.layer)) != 0) || hit.gameObject.layer == RestrictedLayer ||
                 hit.GetComponentInParent<ItemDetector>() != null ||
                 hit.GetComponentInParent<ItemDestroyer>() != null)
-                return Blocked("blocked by " + hit.name + " (layer " + hit.gameObject.layer + ")");
+                return Blocked(hit);
         }
         return true;
     }
 
-    private static bool Blocked(string why) { LastBlocker = why; return false; }
+    private static bool Blocked(string why)
+    {
+        lastBlockerHit = null;
+        lastBlocker = why;
+        return false;
+    }
+
+    private static bool Blocked(Collider hit)
+    {
+        lastBlockerHit = hit;
+        return false;
+    }
 }

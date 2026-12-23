@@ -296,7 +296,7 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
 
     public override int Count(out float nearest)
     {
-        CollectPlayItems(out _);
+        CollectPlayItems(out _, forCount: true);
         nearest = Nearest(PlayItems, static item => item.transform.position);
         int count = PlayItems.Count;
         PlayItems.Clear();
@@ -368,7 +368,7 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
     /// What the buddy may play with, nearest first. Never in a container, in hands, loaded into a machine,
     /// or beside one. Trash only, unless ItemPlayAnything is on. docs/items.md §5
     /// </summary>
-    private void CollectPlayItems(out int skipped)
+    private void CollectPlayItems(out int skipped, bool forCount = false)
     {
         PlayItems.Clear();
         PutAwayItems.Clear();
@@ -376,6 +376,7 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
         skipped = 0;
         Vector3 here = Here;
         float floorY = Body.FloorUnderBuddy().y;
+        float coarseSq = (PlaySearchRadius + 1f) * (PlaySearchRadius + 1f);
 
         CollectContainerContents(here, PlaySearchRadius + ContainerMargin);
         foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>()) PutAwayItems.UnionWith(detector.Items);
@@ -383,18 +384,19 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
 
         foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
         {
-            if (PutAwayItems.Contains(item) || TakeBlocker(item) != null || !IsPlaything(item)) continue;
+            if (PutAwayItems.Contains(item) ||
+                FlatDistanceSq(item.transform.position, here) > coarseSq ||
+                TakeBlocker(item) != null || !IsPlaything(item)) continue;
 
             Vector3 point = ItemTop(item);
-            if (!InReachBand(point, here, floorY, PlaySearchRadius) || NearMachine(point) || !Body.OnMyVessel(item.transform)) continue;
+            if (!InBounds(point, here, floorY, PlaySearchRadius, item.transform) || NearMachine(point)) continue;
 
             if (Skips.Has(item.transform)) skipped++;
             else PlayItems.Add(item);
         }
         PutAwayItems.Clear();
 
-        PlayItems.Sort((a, b) => FlatDistanceSq(a.transform.position, here).CompareTo(FlatDistanceSq(b.transform.position, here)));
-        ShuffleNearest(PlayItems);
+        if (!forCount) SortByDistance(PlayItems, here, static item => item.transform.position, shuffleNearest: true);
     }
 
     /// <summary>
@@ -417,18 +419,7 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
             if (detector.DetectionBoxes is not { } boxes) continue;
 
             Transform frame = detector.transform;
-            foreach (DetectionBox box in boxes)
-            {
-                // Match the live scan's unscaled box, including its transformed center offset.
-                Vector3 center = frame.position + frame.TransformVector(box.centerOffset).normalized * box.centerOffset.magnitude;
-                Vector3 right = frame.right * box.size.x;
-                Vector3 up = frame.up * box.size.y;
-                Vector3 forward = frame.forward * box.size.z;
-                AddMachineZone(new Bounds(center, new Vector3(
-                    Mathf.Abs(right.x) + Mathf.Abs(up.x) + Mathf.Abs(forward.x),
-                    Mathf.Abs(right.y) + Mathf.Abs(up.y) + Mathf.Abs(forward.y),
-                    Mathf.Abs(right.z) + Mathf.Abs(up.z) + Mathf.Abs(forward.z))));
-            }
+            foreach (DetectionBox box in boxes) AddMachineZone(DetectionBoxBounds(frame, box));
         }
     }
 
@@ -803,7 +794,15 @@ internal sealed class PlayErrand(IErrandBody body) : Errand(body)
         Vector3 half = new(radius, extents.y, radius);
         Vector3 drop = new(floorSpot.x, ItemPolicy.QuickDropCentreY(floorSpot.y, extents.y), floorSpot.z);
         Bounds footprint = new(drop, half * 2f);
-        bool nearMachine = PlayMachineZones.Exists(zone => zone.Intersects(footprint));
+        bool nearMachine = false;
+        for (int i = 0; i < PlayMachineZones.Count; i++)
+        {
+            if (PlayMachineZones[i].Intersects(footprint))
+            {
+                nearMachine = true;
+                break;
+            }
+        }
         ItemReleaseMode mode = ItemPolicy.ChooseReleaseMode(
             ItemReleaseContext.PlayFloor, nearMachine, sameDeck);
         if (mode == ItemReleaseMode.QuickFloorDrop && extents.sqrMagnitude > 0f &&

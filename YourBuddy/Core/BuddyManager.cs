@@ -32,6 +32,8 @@ public sealed class BuddyManager : MonoBehaviour
         SceneSweeps.ResetScene();
         SellErrand.ResetScene();
         ResourceScan.ResetScene();
+        ResourceStorage.ResetScene();
+        EvaRun.ResetScene();
         AnomalyMemory.Load(null);
         YourBuddyPlugin.ItemSettings.Load(null);
     }

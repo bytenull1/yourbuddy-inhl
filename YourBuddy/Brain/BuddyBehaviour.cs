@@ -191,22 +191,17 @@ public sealed partial class BuddyBehaviour : MonoBehaviour, INpcBrain, INpcHider
         // So is an anomaly's walk to a window or wall, or through the doors it shuts. docs/anomalies.md
         if (anomalyWalking) return WalkAnomalyLeg(out wantMove);
 
-        switch (mode)
+        return mode switch
         {
-            case BuddyMode.Follow:
-                return UpdateFollow(player, out wantMove);
-            case BuddyMode.Wander:
-                // Autonomous wandering stays on the owner it was chosen on, never ends in the docking
-                // corridor, and not over toward the Breathless while on edge. docs/behaviour.md, docs/fear.md
-                return agent.Wander(WanderOwnerNow(), WanderAvoid(), out wantMove);
-            case BuddyMode.Route:
-                return UpdateRoute(out wantMove);
-            case BuddyMode.Stay:
-                return UpdateStay(player, out wantMove);
-            case BuddyMode.Flee:
-                return UpdateFlee(player, out wantMove);
-        }
-        return Vector3.zero;
+            BuddyMode.Follow => UpdateFollow(player, out wantMove),
+            // Autonomous wandering stays on the owner it was chosen on, never ends in the docking
+            // corridor, and not over toward the Breathless while on edge. docs/behaviour.md, docs/fear.md
+            BuddyMode.Wander => agent.Wander(WanderOwnerNow(), WanderAvoid(), out wantMove),
+            BuddyMode.Route => UpdateRoute(out wantMove),
+            BuddyMode.Stay => UpdateStay(player, out wantMove),
+            BuddyMode.Flee => UpdateFlee(player, out wantMove),
+            _ => Vector3.zero,
+        };
     }
 
     /// <summary>

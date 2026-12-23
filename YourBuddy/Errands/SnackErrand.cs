@@ -155,7 +155,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
 
     public override int Count(out float nearest)
     {
-        CollectSnackSpots(out _, out _);
+        CollectSnackSpots(out _, out _, forCount: true);
         nearest = Nearest(SnackSpots, static spot => spot.TargetPoint);
         int count = SnackSpots.Count;
         SnackSpots.Clear();
@@ -172,7 +172,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
     /// Every snack near the buddy, nearest first. Containers that hold food, and food lying about.
     /// A container without food is never a snack.
     /// </summary>
-    private void CollectSnackSpots(out int emptyContainers, out int skipped)
+    private void CollectSnackSpots(out int emptyContainers, out int skipped, bool forCount = false)
     {
         SnackSpots.Clear();
         ContainedFood.Clear();
@@ -182,6 +182,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
         Vector3 here = Here;
         float floorY = Body.FloorUnderBuddy().y;
         float margin = SnackSearchRadius + ContainerMargin;
+        float coarseSq = (SnackSearchRadius + 1f) * (SnackSearchRadius + 1f);
 
         List<ContainerSpot> containers = ContainersNear(here, margin);
         foreach (ContainerSpot spot in containers)
@@ -189,7 +190,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
             // Its contents are not loose food, even when it is out of bounds.
             int count = FoodIn(spot.Contents, SnackFoodBuffer);
             ContainedFood.UnionWith(SnackFoodBuffer);
-            if (!InBounds(spot.Face, here, floorY, spot.Root)) continue;
+            if (!InBounds(spot.Face, here, floorY, SnackSearchRadius, spot.Root)) continue;
 
             if (count == 0)
             {
@@ -198,21 +199,26 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
             }
             if (spot.StructureOff()) continue;
 
-            SnackTask task = new(this, spot.Root, spot.Root.GetComponentsInChildren<Door>(),
-                spot.Contents, spot.Root.GetComponent<HidingSpot>(), spot.Face, count);
-            if (SnackBlocker(task) != null) continue;
+            HidingSpot? hideout = spot.Root.GetComponent<HidingSpot>();
+            if (ContainerBlocker(spot.Root, hideout) != null) continue;
 
             if (Skips.Has(spot.Root)) skipped++;
-            else SnackSpots.Add(task);
+            else
+            {
+                Door[] doors = forCount ? [] : spot.Root.GetComponentsInChildren<Door>();
+                SnackSpots.Add(new SnackTask(this, spot.Root, doors, spot.Contents, hideout, spot.Face, count));
+            }
         }
         containers.Clear();
 
         foreach (Food food in SceneScan.ThisFrame<Food>())
         {
-            if (ContainedFood.Contains(food) || !Edible(food) || Body.TakenByAnother(food.transform)) continue;
+            if (ContainedFood.Contains(food) || !Edible(food) ||
+                FlatDistanceSq(food.transform.position, here) > coarseSq ||
+                Body.TakenByAnother(food.transform)) continue;
 
             Vector3 point = ItemTop(food);
-            if (!InBounds(point, here, floorY, food.transform)) continue;
+            if (!InBounds(point, here, floorY, SnackSearchRadius, food.transform)) continue;
 
             if (Skips.Has(food.transform)) skipped++;
             else SnackSpots.Add(new SnackTask(this, food, point));
@@ -220,12 +226,8 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
 
         ContainedFood.Clear();
         SnackFoodBuffer.Clear();
-        SnackSpots.Sort((a, b) => FlatDistanceSq(a.TargetPoint, here).CompareTo(FlatDistanceSq(b.TargetPoint, here)));
-        ShuffleNearest(SnackSpots);
+        if (!forCount) SortByDistance(SnackSpots, here, static s => s.TargetPoint, shuffleNearest: true);
     }
-
-    private bool InBounds(Vector3 point, Vector3 here, float floorY, Transform what) =>
-        InReachBand(point, here, floorY, SnackSearchRadius) && Body.OnMyVessel(what);
 
     /// <summary>
     /// Why the snack is off limits now, or null. Checked at every step of the task.
@@ -240,11 +242,7 @@ internal sealed class SnackErrand(IErrandBody body) : Errand(body)
 
             return MovedBlocker(ItemTop(task.Item), task.TargetPoint);
         }
-        // Opening or closing a hiding spot's door sets the player's hidden flag. docs/snacks.md §1
-        if (task.Hideout != null && task.Hideout.CurrentInteractor != null) return "you are hiding in it";
-
-        // Another buddy snacking or hiding there. docs/invariants.md#one-buddy-per-target
-        return Body.TakenByAnother(task.Own) ? "another buddy is using it" : null;
+        return ContainerBlocker(task.Own, task.Hideout);
     }
 
     /// <summary>
