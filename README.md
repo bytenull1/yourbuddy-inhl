@@ -196,7 +196,6 @@ commands of their own:
 | `buddy_despawn` | `[@who]` | Despawns a buddy. |
 | `buddy_kill` | `[force] [@who]` | Kills a buddy (ragdoll), with an optional forward impulse force (0–100). |
 | `buddy_list` | – | Lists the buddies with their numbers and names; `*` marks the one commands go to. |
-| `buddy_nav` | `[status]` | Shows the active navigation source for the focused buddy. |
 
 Everything else is grouped: each category is one command, and the first word after it picks what to do:
 `buddy_order follow @2`. A category alone lists its subcommands.
@@ -239,7 +238,7 @@ Everything else is grouped: each category is one command, and the first word aft
 | `skin` | `<name\|default> [@who]` | Put `skins/<name>.png` (next to the plugin dll) on the buddy's body, or `default` to restore. With no name it lists the skins. |
 
 **NPC.Core's** ([its commands](https://github.com/bytenull1/npc-core-inhl#console-commands)): `npc_node`, `npc_station_nav`, `npc_gates`,
-`node_editor`, `debug_level`, and:
+`node_viewer`, `debug_level`, and:
 
 | Command | Arguments | Description |
 |---------|-----------|-------------|

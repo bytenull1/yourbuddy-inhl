@@ -50,7 +50,6 @@ internal static class BuddyConsole
         }),
         ["buddy_kill"] = PerBuddy("[force]", "kill it, pushed away from you", Kill),
         ["buddy_list"] = new("", "the buddies, their numbers and names; * marks the one commands go to", List),
-        ["buddy_nav"] = new("[status]", "show the active navigation source for the focused buddy", NavMode),
     };
 
     internal static void Register()
@@ -111,8 +110,7 @@ internal static class BuddyConsole
         NpcConsole.Register(Owner, "buddy", WhileRunning(_ => Print(Help())));
         foreach (var (name, sub) in Singles)
         {
-            NpcConsole.Register(Owner, name, WhileRunning(sub.Run), sub.Args,
-                name == "buddy_nav" ? ["status"] : null);
+            NpcConsole.Register(Owner, name, WhileRunning(sub.Run), sub.Args, null);
         }
 
         foreach (Category category in Categories)
@@ -122,15 +120,6 @@ internal static class BuddyConsole
                 category.Name == "buddy_anomaly" ? AnomalyArguments() : category.Subs.Keys);
         }
         _registered = true;
-    }
-
-    private static void NavMode(string[] _)
-    {
-        BuddyBehaviour? focus = BuddyManager.Focus;
-        string source = focus != null && focus.Agent != null
-            ? focus.Agent.NavigationSource
-            : "generated (no buddy spawned)";
-        Print($"Active navigation source: {source}");
     }
 
     private static Action<string[]> WhileRunning(Action<string[]> run) => args =>
@@ -166,7 +155,7 @@ internal static class BuddyConsole
 
             foreach (var (name, sub) in category.Subs) text.Append('\n').Append(Line(name, sub));
         }
-        text.Append("\nThe nav graph, doors and AI switches are NPC.Core's: npc_node, npc_gates, node_editor, debug_level, ai_disable");
+        text.Append("\nThe nav graph, doors and AI switches are NPC.Core's: npc_node, npc_gates, node_viewer, debug_level, ai_disable");
         return text.ToString();
     }
 
