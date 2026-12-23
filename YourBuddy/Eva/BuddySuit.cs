@@ -456,12 +456,20 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         {
             if (Suited) return body.Name + " is already wearing a suit";
 
-            body.StopErrand("you asked me to suit up");
             EndRun();
+            ErrandLeg? prior = body.Leg;
+            string? priorDesc = prior?.Describe();
             run = new EvaRun(this, body);
-            return run.BeginSurvival(playerOrdered: true)
-                ? body.Name + " is putting a suit on"
-                : body.Name + " cannot suit up: no free spare";
+            if (run.BeginSurvival(playerOrdered: true))
+            {
+                if (prior != null && body.Leg != prior)
+                {
+                    prior.End();
+                    YourBuddyPlugin.Log.LogInfo($"[ai] Stopped {priorDesc} - you asked me to suit up");
+                }
+                return body.Name + " is putting a suit on";
+            }
+            return body.Name + " cannot suit up: no free spare";
         }
 
         if (!Suited) return body.Name + " is not wearing a suit";
