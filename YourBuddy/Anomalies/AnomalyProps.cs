@@ -252,10 +252,9 @@ internal static class AnomalyProps
         if (eyes != null) CheckMesses(eyes);
     }
 
-    // Apart from Tick: the lambdas capture `eyes`, and a captured local allocates on every entry.
     private static void CheckMesses(Transform eyes)
     {
-        Fleeting.RemoveAll(p =>
+        Fleeting.RemoveAll(static p =>
         {
             if (p == null) return true;
             if (Seen(p) || (p.TryGetComponent(out Grabbable held) && held.IsGrabbed)) return false;
@@ -268,7 +267,7 @@ internal static class AnomalyProps
         for (int m = Messes.Count - 1; m >= 0; m--)
         {
             Mess mess = Messes[m];
-            mess.Props.RemoveAll(p => p == null);
+            mess.Props.RemoveAll(static p => p == null);
             if (mess.Props.Count == 0)
             {
                 Messes.RemoveAt(m);
@@ -276,16 +275,27 @@ internal static class AnomalyProps
             }
             if (!mess.Visited)
             {
-                mess.Visited = mess.Props.Exists(p => Near(p, eyes, MessNearDist) || (Near(p, eyes, MessSeenDist) && Seen(p)));
+                for (int i = 0; i < mess.Props.Count; i++)
+                {
+                    GameObject p = mess.Props[i];
+                    if (Near(p, eyes, MessNearDist) || (Near(p, eyes, MessSeenDist) && Seen(p)))
+                    {
+                        mess.Visited = true;
+                        break;
+                    }
+                }
                 continue;
             }
-            int gone = mess.Props.RemoveAll(p =>
+            int gone = 0;
+            for (int i = mess.Props.Count - 1; i >= 0; i--)
             {
-                if (Near(p, eyes, MessGoneDist) || Seen(p) || (p.TryGetComponent(out Grabbable held) && held.IsGrabbed)) return false;
+                GameObject p = mess.Props[i];
+                if (Near(p, eyes, MessGoneDist) || Seen(p) || (p.TryGetComponent(out Grabbable held) && held.IsGrabbed)) continue;
 
                 Object.Destroy(p);
-                return true;
-            });
+                mess.Props.RemoveAt(i);
+                gone++;
+            }
             if (gone > 0) YourBuddyPlugin.Log.LogInfo($"[anomaly] {gone} piece(s) of the mess gone behind you, {mess.Props.Count} left");
         }
     }
@@ -318,7 +328,7 @@ internal static class AnomalyProps
 
     private static void Track(GameObject prop)
     {
-        Spawned.RemoveAll(p => p == null);
+        Spawned.RemoveAll(static p => p == null);
         Spawned.Add(prop);
         while (Spawned.Count > MaxProps)
         {

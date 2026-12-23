@@ -50,6 +50,7 @@ public sealed partial class BuddyBehaviour
     // Bloody keeps the texture it wore before.
     private Texture? goreWearing = null;
     private Texture2D? goreTexture = null;
+    private float goreCheckAt = 0f;
 
     // Walking to a window or a wall, then staring at it.
     private bool anomalyWalking = false;
@@ -388,6 +389,7 @@ public sealed partial class BuddyBehaviour
         if (!suit.Suited && BuddySkin.IsApplied(transform, goreTexture)) BuddyGore.Remove(transform, goreWearing);
 
         goreTexture = null;
+        goreCheckAt = 0f;
         goreWearing = null;
     }
 
@@ -569,10 +571,14 @@ public sealed partial class BuddyBehaviour
             return;
         }
         // Something in the world can rewrite the body's materials, as BuddySuit's watcher finds, so put it back.
-        if (!BuddySkin.IsApplied(transform, goreTexture))
+        if (now >= goreCheckAt)
         {
-            BuddySkin.ApplyTexture(transform, goreTexture);
-            YourBuddyPlugin.Log.LogWarning($"[anomaly] {Name}'s blood was lost (its materials changed) - applying it again");
+            goreCheckAt = now + 1f;
+            if (!BuddySkin.IsApplied(transform, goreTexture))
+            {
+                BuddySkin.ApplyTexture(transform, goreTexture);
+                YourBuddyPlugin.Log.LogWarning($"[anomaly] {Name}'s blood was lost (its materials changed) - applying it again");
+            }
         }
         // The run gives way to the Breathless. docs/invariants.md#fear-owns-the-buddy
         if (anomalyWalking)
@@ -735,17 +741,12 @@ public sealed partial class BuddyBehaviour
     /// </summary>
     private bool AnomalyFaces(Player player)
     {
-        switch (AnomalyPose().Facing)
-        {
-            case AnomalyFacing.You:
-                agent.FacePlayer(player);
-                return true;
-            case AnomalyFacing.Point:
-                agent.FacePoint(anomalyFace);
-                return true;
-            default:
-                return false;
-        }
+        AnomalyFacing facing = AnomalyPose().Facing;
+        if (facing == AnomalyFacing.You) agent.FacePlayer(player);
+        else if (facing == AnomalyFacing.Point) agent.FacePoint(anomalyFace);
+        else return false;
+
+        return true;
     }
 
     // Ending

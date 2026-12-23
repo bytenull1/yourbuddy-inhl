@@ -27,8 +27,7 @@ bit unnerving. Try it yourself.
   friend you woke up with. What it does, and when, is left for you to find out. Nothing it does happens twice
   in a save. Harmless difficulty has none; Normal and Expert grow darker as the story goes on.
 - **Mortal.** Deadly air or the Breathless can kill it; the body is a ragdoll you can carry.
-- **Navigation** on generated ship waypoints and bundled station graphs, with doors and stairs.
-  The in-game node editor lets you edit station graphs.
+- **Navigation** on automatically generated ship and docked-station graphs, with doors and stairs.
 - **Saves** go to a `.buddy` file next to your save, so removing the mod leaves the save untouched.
 
 ---
@@ -127,14 +126,9 @@ goes to the buddy you last talked to or named.
 <details>
 <summary>The nav graph and node editor</summary>
 
-Wandering and long walks follow a node graph. **NPC.Core generates ship waypoints and bundles station graphs**, so
-there is nothing to set up. To edit it, press `F8` in game - the editor, its keys and where your own graph is
-saved (`BepInEx/config/NPC.Core/nodegraph.json`) are described in
-[NPC.Core's README](https://github.com/bytenull1/npc-core-inhl#the-node-editor). A graph you edited under an
-older YourBuddy is imported on first start. NPC.Core backs it up before saving over legacy ship records.
-
-To make the buddy use a staircase, put a Stair node (`T`) on the bottom and top landings and link them
-(`K`); check with `L` that the connection is there.
+Wandering and long walks follow a node graph. **NPC.Core generates ship and docked-station graphs automatically**, so
+there is nothing to set up. To inspect it, press `F8` in game - the overlay and its keys are described in
+[NPC.Core's README](https://github.com/bytenull1/npc-core-inhl#the-node-editor).
 
 </details>
 
@@ -143,7 +137,7 @@ To make the buddy use a staircase, put a Stair node (`T`) on the bottom and top 
 ## Configuration
 
 Settings live in `BepInEx/config/com.bytenull1.yourbuddy.cfg`, sections `General` and `Anomalies`. The debug
-level, the bundled nav graph and the node editor keys belong to NPC.Core, in `com.bytenull1.npccore.cfg`
+level and the navigation overlay keys belong to NPC.Core, in `com.bytenull1.npccore.cfg`
 ([its README](https://github.com/bytenull1/npc-core-inhl#configuration)).
 
 <details>
@@ -243,8 +237,8 @@ Everything else is grouped: each category is one command, and the first word aft
 | `hud` | `[on/off]` | Toggle status HUD. It shows the buddy commands go to. |
 | `skin` | `<name\|default> [@who]` | Put `skins/<name>.png` (next to the plugin dll) on the buddy's body, or `default` to restore. With no name it lists the skins. |
 
-**NPC.Core's** ([its commands](https://github.com/bytenull1/npc-core-inhl#console-commands)): `npc_node`, `npc_gates`,
-`node_editor`, `debug_level`, and:
+**NPC.Core's** ([its commands](https://github.com/bytenull1/npc-core-inhl#console-commands)): `npc_node`, `npc_station_nav`, `npc_gates`,
+`node_viewer`, `debug_level`, and:
 
 | Command | Arguments | Description |
 |---------|-----------|-------------|

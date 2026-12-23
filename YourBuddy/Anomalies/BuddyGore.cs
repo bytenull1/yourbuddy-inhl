@@ -238,19 +238,8 @@ internal static class BuddyGore
     {
         if (Overlays.TryGetValue(name, out Texture2D? loaded)) return loaded;
 
-        Texture2D? texture = null;
-        using System.IO.Stream? stream = typeof(BuddyGore).Assembly.GetManifestResourceStream("YourBuddy.Resources." + name);
-        if (stream != null)
-        {
-            using System.IO.MemoryStream bytes = new();
-            stream.CopyTo(bytes);
-            texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            if (!ImageConversion.LoadImage(texture, bytes.ToArray()))
-            {
-                Object.Destroy(texture);
-                texture = null;
-            }
-        }
+        byte[]? data = BuddySkin.ReadEmbeddedBytes("YourBuddy.Resources." + name);
+        Texture2D? texture = data != null ? BuddySkin.LoadPng(data, FilterMode.Bilinear, TextureWrapMode.Repeat) : null;
         if (texture == null) YourBuddyPlugin.Log.LogWarning($"[anomaly] The overlay {name} is not in the dll or is not a PNG - that flicker is off");
 
         Overlays[name] = texture;

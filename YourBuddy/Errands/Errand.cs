@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using NPC.Core;
 using NPC.Core.Agents;
 using NPC.Core.Navigation;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace YourBuddy;
 
@@ -71,6 +73,11 @@ internal interface IErrandBody
     /// The same for the airlock orders (outside, inside, the suit), which also run outside.
     /// </summary>
     string? BusyForAirlockCommand();
+
+    /// <summary>
+    /// Ends any active errand leg so a direct player command can take over, releasing carried items.
+    /// </summary>
+    void StopErrand(string why);
     /// <summary>
     /// Outside the airlocks. npc-core:docs/invariants.md#an-airlock-is-crossed-by-its-cycle
     /// </summary>
@@ -194,17 +201,40 @@ internal abstract class Errand(IErrandBody body)
         if (busy != null) return busy;
 
         // An order is not held back by what failed or was skipped earlier.
+        string report = "";
         Skips.Ignore = true;
         planAtOnce = true;
         try
         {
-            return TryStart(out string report) ? Body.Name + " " + report : refused + report;
+            return Body.TryPreemptLeg(() => TryStart(out report), "you gave me a command")
+                ? Body.Name + " " + report
+                : refused + report;
         }
         finally
         {
             Skips.Ignore = false;
             planAtOnce = false;
         }
+    }
+
+    /// <summary>
+    /// Within `radius` of `here` (flat), reachable from `floorY`, and on the buddy's vessel.
+    /// </summary>
+    protected bool InBounds(Vector3 point, Vector3 here, float floorY, float radius, Transform what) =>
+        Items.InReachBand(point, here, floorY, radius) && Body.OnMyVessel(what);
+
+    /// <summary>
+    /// Why a container may not be opened now, or null. docs/invariants.md#a-snack-closes-what-it-opened
+    /// </summary>
+    protected string? ContainerBlocker(Transform? root, HidingSpot? hideout)
+    {
+        if (root == null || !root.gameObject.activeInHierarchy) return "it is gone";
+
+        // Opening or closing a hiding spot's door sets the player's hidden flag. docs/snacks.md §1
+        if (hideout != null && hideout.CurrentInteractor != null) return "you are hiding in it";
+
+        // Another buddy snacking or hiding there. docs/invariants.md#one-buddy-per-target
+        return Body.TakenByAnother(root) ? "another buddy is using it" : null;
     }
 
     /// <summary>
@@ -391,5 +421,26 @@ internal sealed class TryCursor<TItem>
     {
         parkedAt = null;
         Items.Clear();
+    }
+}
+
+internal static class ErrandBodyExtensions
+{
+    /// <summary>
+    /// Runs `start`, ending any previous errand leg if `start` replaced it.
+    /// docs/invariants.md#a-command-outranks-an-errand
+    /// </summary>
+    internal static bool TryPreemptLeg(this IErrandBody body, Func<bool> start, string reason)
+    {
+        ErrandLeg? prior = body.Leg;
+        string? priorDesc = prior?.Describe();
+        if (!start()) return false;
+
+        if (prior != null && body.Leg != prior)
+        {
+            prior.End();
+            YourBuddyPlugin.Log.LogInfo($"[ai] Stopped {priorDesc} - {reason}");
+        }
+        return true;
     }
 }

@@ -764,7 +764,7 @@ public sealed partial class BuddyBehaviour
                           (toPlayer ? FleePlayerWeight * Vector3.Distance(node, playerPos) : 0f);
             fleeScored.Add(new KeyValuePair<float, Vector3>(score, node));
         }
-        fleeScored.Sort((a, b) => b.Key.CompareTo(a.Key));
+        fleeScored.Sort(static (a, b) => b.Key.CompareTo(a.Key));
 
         Vector3 start = agent.FloorUnderNpc();
         int tried = 0;

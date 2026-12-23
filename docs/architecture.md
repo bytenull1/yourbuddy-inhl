@@ -66,7 +66,7 @@ the buddy through a few `internal` members, never its fields.
 | `SceneSweeps.cs` | scene sweeps with inactive objects: once per frame, or cached behind `SceneScan.MayRescan` | `SceneScan` | §4 |
 | `BuddySkin.cs` | swapping the body's texture and putting the original back (the suit, the blood, `buddy_dev skin`) | - | [reference](reference.md#2-debug-commands) |
 | `GameInternals.cs` | every private game member YourBuddy reads directly through the build-only publicized game assembly (NPC.Core has its own) | - | [game-model](game-model.md) |
-| `BuddyConversation.cs` | the buddy's side of NPC.Core's talk window: when it can talk, its title, commands and answers | `BuddyDialogCommands`, `BuddyManager` | [dialog](dialog.md) |
+| `BuddyConversation.cs`, `DialogSettingsPage.cs` | the buddy's side of NPC.Core's talk window: when it can talk, its title, commands and answers; shared cached state machine for settings subpages | `BuddyDialogCommands`, `BuddyManager` | [dialog](dialog.md) |
 | `BuddyBehaviour.Conversation.cs` | player-facing status for greetings and the Status command | `BuddyConversation`, `BuddyDialogCommands` | [dialog](dialog.md) |
 | `BuddyDialogCommands.cs` | keyword-matching typed text to an order, for one buddy or everyone | `BuddyCommands`, `BuddyRooms` | [dialog](dialog.md) |
 | `BuddyRooms.cs` | the buddy's words for NPC.Core's `StationRooms` (the docked station's rooms by name) | `StationRooms` | [dialog](dialog.md#goto-by-room) |
@@ -142,7 +142,7 @@ The planning loop behind Follow is the agent's `Pursue`
 
 | Cache | Where | Invalidated by |
 |---|---|---|
-| Every sell station, switched off or not | `SellErrand._allStations` | swept again every `SellStationRescan` (30 s) |
+| Every sell station, switched off or not | `SceneSweeps.Cached<SellStation>` (via `SellErrand`) | swept again every `SellStationRescan` (30 s) |
 | Scene arrays for the collectors | `SceneScan.ThisFrame` | every frame |
 | Suits and equipment holders, inactive included | `SceneSweeps.WithInactive` | every frame |
 | Resource shops and cells, switched off or not | `ResourceScan` | swept again every 5 s |
@@ -180,8 +180,8 @@ Mode, orders and stress are not saved: a loaded buddy is in Follow, with no orde
 also writes the first buddy into the old single-buddy fields, so an older mod version restores that one;
 a sidecar without `Buddies` is read as one buddy (`BuddySaveFile.StatesOf`).
 
-The nav graph is NPC.Core's, in `BepInEx/config/NPC.Core/`
-([navigation.md §1](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#where-the-nodes-come-from)).
+Navigation graphs are generated in memory by NPC.Core and are never written to disk
+([navigation.md](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#1-the-model)).
 
 NPC.Core deletes sidecars with their save and sweeps orphans
 ([one-sidecar-per-mod](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#one-sidecar-per-mod)). A load reaches the buddy as

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using FMOD;
@@ -48,7 +47,7 @@ internal static class ModSounds
     internal static List<string> Named(string prefix) =>
         typeof(ModSounds).Assembly.GetManifestResourceNames()
             .Where(n => n.StartsWith(Prefix + prefix, StringComparison.Ordinal) && n.EndsWith(".ogg", StringComparison.Ordinal))
-            .Select(n => n[Prefix.Length..^".ogg".Length])
+            .Select(static n => n[Prefix.Length..^".ogg".Length])
             .ToList();
 
     /// <summary>
@@ -212,13 +211,5 @@ internal static class ModSounds
         return true;
     }
 
-    private static byte[]? Read(string resource)
-    {
-        using Stream? stream = typeof(ModSounds).Assembly.GetManifestResourceStream(resource);
-        if (stream == null) return null;
-
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
+    private static byte[]? Read(string resource) => BuddySkin.ReadEmbeddedBytes(resource);
 }

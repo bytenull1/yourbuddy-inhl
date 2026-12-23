@@ -284,19 +284,8 @@ internal static class AnomalyDirector
         return false;
     }
 
-    private static int Draw()
-    {
-        float total = 0f;
-        foreach (AnomalyInfo info in Candidates) total += info.Weight * SeverityWeight(info.Severity);
-
-        float roll = Random.value * total;
-        for (int i = 0; i < Candidates.Count; i++)
-        {
-            roll -= Candidates[i].Weight * SeverityWeight(Candidates[i].Severity);
-            if (roll <= 0f) return i;
-        }
-        return Candidates.Count - 1;
-    }
+    private static int Draw() =>
+        Items.WeightedPickIndex(Candidates, Candidates.Count, static info => info.Weight * SeverityWeight(info.Severity));
 
     /// <summary>
     /// A buddy began one, drawn or forced. The cooldown starts and the save remembers it.

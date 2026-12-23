@@ -224,7 +224,7 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
 
     public override int Count(out float nearest)
     {
-        CollectTidySpots(out _);
+        CollectTidySpots(out _, forCount: true);
         nearest = Nearest(TidySpots, static spot => spot.Point);
         int count = TidySpots.Count;
         TidySpots.Clear();
@@ -241,7 +241,7 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
     /// Trash near the buddy, nearest first. One piece per container that holds some, and loose trash.
     /// Never what is in someone's hands, or loaded into a machine.
     /// </summary>
-    private void CollectTidySpots(out int skipped)
+    private void CollectTidySpots(out int skipped, bool forCount = false)
     {
         TidySpots.Clear();
         ContainedItems.Clear();
@@ -250,6 +250,7 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
         Vector3 here = Here;
         float floorY = Body.FloorUnderBuddy().y;
         float margin = TidySearchRadius + ContainerMargin;
+        float coarseSq = (TidySearchRadius + 1f) * (TidySearchRadius + 1f);
 
         List<ContainerSpot> containers = ContainersNear(here, margin);
         foreach (ContainerSpot spot in containers)
@@ -257,17 +258,31 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
             // What it holds is never loose, even out of bounds.
             List<Grabbable> inside = spot.Contents.GetItemsInZone();
             ContainedItems.UnionWith(inside);
-            if (!InBounds(spot.Face, here, floorY, spot.Root)) continue;
+            if (!InBounds(spot.Face, here, floorY, TidySearchRadius, spot.Root)) continue;
 
-            Grabbable? trash = inside.Find(item => IsTidyTarget(item) && TakeBlocker(item) == null);
+            Grabbable? trash = null;
+            for (int i = 0; i < inside.Count; i++)
+            {
+                Grabbable item = inside[i];
+                if (IsTidyTarget(item) && TakeBlocker(item) == null)
+                {
+                    trash = item;
+                    break;
+                }
+            }
             if (trash == null || spot.StructureOff()) continue;
 
-            TrashContainer container = new(spot.Root, spot.Root.GetComponentsInChildren<Door>(),
-                spot.Contents, spot.Root.GetComponent<HidingSpot>());
-            if (ContainerBlocker(container) != null) continue;
+            HidingSpot? hideout = spot.Root.GetComponent<HidingSpot>();
+            if (ContainerBlocker(spot.Root, hideout) != null) continue;
 
             if (Skips.Has(spot.Root)) skipped++;
-            else TidySpots.Add(new TidySpot(trash, container, spot.Face));
+            else
+            {
+                TrashContainer? container = forCount
+                    ? null
+                    : new TrashContainer(spot.Root, spot.Root.GetComponentsInChildren<Door>(), spot.Contents, hideout);
+                TidySpots.Add(new TidySpot(trash, container, spot.Face));
+            }
         }
         containers.Clear();
         // Loaded into a sell station, furnace or airlock, so the player put it there. docs/items.md §3
@@ -279,22 +294,20 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
         foreach (Grabbable item in SceneSweeps.WithInactive<Grabbable>())
         {
             if (item == null || !item.gameObject.activeSelf || ContainedItems.Contains(item) ||
-                item.IsGrabbed || item.restrictGrab || !IsTidyTarget(item)) continue;
+                item.IsGrabbed || item.restrictGrab ||
+                FlatDistanceSq(item.transform.position, here) > coarseSq ||
+                !IsTidyTarget(item)) continue;
 
             Vector3 point = item.gameObject.activeInHierarchy ? ItemTop(item) : item.transform.position;
-            if (!InBounds(point, here, floorY, item.transform) || !Loadable(item) || Body.TakenByAnother(item.transform)) continue;
+            if (!InBounds(point, here, floorY, TidySearchRadius, item.transform) || !Loadable(item) || Body.TakenByAnother(item.transform)) continue;
 
             if (Skips.Has(item.transform)) skipped++;
             else TidySpots.Add(new TidySpot(item, null, point));
         }
         ContainedItems.Clear();
 
-        TidySpots.Sort((a, b) => FlatDistanceSq(a.Point, here).CompareTo(FlatDistanceSq(b.Point, here)));
-        ShuffleNearest(TidySpots);
+        if (!forCount) SortByDistance(TidySpots, here, static s => s.Point, shuffleNearest: true);
     }
-
-    private bool InBounds(Vector3 point, Vector3 here, float floorY, Transform what) =>
-        InReachBand(point, here, floorY, TidySearchRadius) && Body.OnMyVessel(what);
 
     /// <summary>
     /// The trash can nearest the item, within TidyBinRadius, with its slot.
@@ -330,15 +343,7 @@ internal sealed class TidyErrand(IErrandBody body) : Errand(body)
     /// <summary>
     /// Why a container may not be opened now, or null. docs/invariants.md#a-snack-closes-what-it-opened
     /// </summary>
-    private string? ContainerBlocker(TrashContainer container)
-    {
-        if (container.Root == null || !container.Root.gameObject.activeInHierarchy) return "it is gone";
-
-        if (container.Hideout != null && container.Hideout.CurrentInteractor != null) return "you are hiding in it";
-
-        // Another buddy snacking or hiding there. docs/invariants.md#one-buddy-per-target
-        return Body.TakenByAnother(container.Root) ? "another buddy is using it" : null;
-    }
+    private string? ContainerBlocker(TrashContainer container) => ContainerBlocker(container.Root, container.Hideout);
 
     /// <summary>
     /// UpdateRoute, once a tidy leg's plan is walked.

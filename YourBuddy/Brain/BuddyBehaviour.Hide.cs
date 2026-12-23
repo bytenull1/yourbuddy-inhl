@@ -18,8 +18,10 @@ using NavGraph = global::NPC.Core.Navigation.NavGraph;
 public sealed partial class BuddyBehaviour
 {
     private HidingSpot? hideSpot = null;
+    private readonly List<Door> hideDoors = [];
     private readonly List<Door> hideOpened = [];
     private static readonly List<HidingSpot> HideCandidates = [];
+    private static readonly List<Door> HideDoorBuffer = [];
     /// <summary>
     /// The floor point outside it walked in from and steps back out to, the point in front of the
     /// doors, and what to call the spot in a log line.
@@ -154,20 +156,18 @@ public sealed partial class BuddyBehaviour
 
             HideCandidates.Add(spot);
         }
-        HideCandidates.Sort((a, b) =>
-            FlatDistanceSq(a.transform.position, here).CompareTo(FlatDistanceSq(b.transform.position, here)));
+        SortByDistance(HideCandidates, here, static spot => spot.transform.position);
 
         foreach (HidingSpot spot in HideCandidates)
         {
-            string? blocker = HideSpotBlocker(spot, fromFear);
+            string? blocker = HideSpotBlocker(spot, fromFear, HideDoorBuffer);
             if (blocker != null)
             {
                 failure = blocker;
                 TraceHide($"not the {ContainerKind(spot.transform)} at {spot.transform.position:0.0}: {blocker}");
                 continue;
             }
-            Door[] doors = spot.GetComponentsInChildren<Door>();
-            HideTask task = new(spot, DoorFacePoint(doors), hideSkips);
+            HideTask task = new(spot, DoorFacePoint(HideDoorBuffer), hideSkips);
             if (plans++ >= HideMaxPlans) break;
 
             failure = agent.PlanReach(task, out NavPath plan);
@@ -206,7 +206,7 @@ public sealed partial class BuddyBehaviour
     /// <summary>
     /// Why this spot may not be hidden in now, or null.
     /// </summary>
-    private string? HideSpotBlocker(HidingSpot spot, bool fromFear)
+    private string? HideSpotBlocker(HidingSpot spot, bool fromFear, List<Door> doors)
     {
         if (spot.Mounted) return "you are hiding in it";
 
@@ -225,12 +225,14 @@ public sealed partial class BuddyBehaviour
         CustomRoom room = spot.GetComponentInParent<CustomRoom>(true);
         if (room != null && !room.Enabled) return "its room is not built";
 
-        Door[] doors = spot.GetComponentsInChildren<Door>();
-        if (doors.Length == 0) return "it has no doors";
+        doors.Clear();
+        spot.GetComponentsInChildren(false, doors);
+        if (doors.Count == 0) return "it has no doors";
 
         // A door standing open is one it would not close again, and it would be found through it at once.
-        foreach (Door door in doors)
+        for (int i = 0; i < doors.Count; i++)
         {
+            Door door = doors[i];
             if (door != null && door.Opened) return "its door is already open";
         }
 
@@ -260,6 +262,8 @@ public sealed partial class BuddyBehaviour
 
         agent.CommitPlan(plan, false);
         hideSpot = task.Spot;
+        hideDoors.Clear();
+        hideSpot.GetComponentsInChildren(false, hideDoors);
         hideStand = task.StandPoint;
         hideNode = task.Node;
         hideFace = task.TargetPoint;
@@ -355,7 +359,7 @@ public sealed partial class BuddyBehaviour
         toFace.y = 0f;
         if (toFace.sqrMagnitude <= ItemReachDist * ItemReachDist)
         {
-            OpenContainerDoors(spot.GetComponentsInChildren<Door>(), hideOpened, hideName);
+            OpenContainerDoors(hideDoors, hideOpened, hideName);
             hideState = HideState.Entering;
             hidePhaseUntil = Time.time + DoorOpenSeconds;
             return Vector3.zero;
@@ -425,13 +429,13 @@ public sealed partial class BuddyBehaviour
     {
         if (!hideDoorsShut && !ConfirmHideDoorsShut()) return;
 
-        if (AnyHideDoorOpen() && hideAmbush)
-        {
-            JumpOut("you opened the door");
-            return;
-        }
         if (AnyHideDoorOpen())
         {
+            if (hideAmbush)
+            {
+                JumpOut("you opened the door");
+                return;
+            }
             YourBuddyPlugin.Log.LogInfo($"[fear] Found in {hideName} - the door is open - getting out");
             // Whoever opened it is standing there; going straight back in is not hiding.
             // UpdateHide checked the spot is still there before it called this.
@@ -510,8 +514,9 @@ public sealed partial class BuddyBehaviour
     private bool AnyHideDoorOpen()
     {
         if (hideSpot == null) return false;
-        foreach (Door door in hideSpot.GetComponentsInChildren<Door>())
+        for (int i = 0; i < hideDoors.Count; i++)
         {
+            Door door = hideDoors[i];
             if (door != null && door.Opened) return true;
         }
         return false;
@@ -524,7 +529,7 @@ public sealed partial class BuddyBehaviour
     {
         hideStillAfraid = stillAfraid;
         hideLast = "left " + hideName + " - " + why;
-        if (hideSpot != null) OpenContainerDoors(hideSpot.GetComponentsInChildren<Door>(), hideOpened, hideName);
+        if (hideSpot != null) OpenContainerDoors(hideDoors, hideOpened, hideName);
         hideState = HideState.Leaving;
         hidePhaseUntil = Time.time + DoorOpenSeconds;
     }
@@ -553,6 +558,7 @@ public sealed partial class BuddyBehaviour
         bool retry = hideFromFear && hideStillAfraid;
         hideState = HideState.None;
         hideSpot = null;
+        hideDoors.Clear();
         hideFromFear = false;
         hideOrdered = false;
         hideAmbush = false;

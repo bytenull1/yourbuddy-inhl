@@ -19,8 +19,7 @@ Build and release instructions live in [CONTRIBUTING.md](CONTRIBUTING.md).
   stale documentation alongside the change. Treat violations of documented rules as bugs.
 - Keep `LAST_SESSION.md` as an uncommitted local handoff with the latest work, relevant commits,
   pending verification, and what the next session needs to read or check.
-- **Evidence in the game folder.** Use `BepInEx/LogOutput.log` and the player and bundled graphs,
-  `nodegraph.json` and `nodegraph.bundled.json`, in `BepInEx/config/NPC.Core/`.
+- **Evidence in the game folder.** Use `BepInEx/LogOutput.log`.
 - Keep game exports, decompiled code, reference DLLs, saves, logs, and test evidence local.
   [Game sources](docs/game-sources.md) explains how to generate the exports and read the scene
   with `tools/unityscene.py`.
@@ -44,43 +43,57 @@ Other docs and code link to it.
    special case, say why the general rule can't cover it.
 5. **Narrow changes.** Identify the affected file or method and explain why it is the narrowest
    safe place. Check how fixes interact, especially when two changes can trigger each other in a loop.
-6. **Verification is separate from implementation.** Confirm a fix with a test or capture.
+6. **Verification is separate from implementation.** Confirm a fix with a test or capture
+   that exercises the changed behavior; passing unrelated checks or a successful build is not
+   confirmation. If no existing check covers the change, report it as unverified; add a test
+   only when durable regression coverage is warranted.
    When logs are the verification signal, name the expected line and the line that would disprove
    the fix. Report which checks were offline and which ran in the game.
 7. **Observability.** Any state machine that can stall must log why. Throttle repeated messages
    per the [logging rules](docs/logging.md#4-rules-for-adding-logs).
 8. **Trace conclusions to evidence.** Cite the code path, measurement, cause-and-effect chain, and
    a test that could disprove the conclusion. If the trace is incomplete, call it a hypothesis.
+9. **Do not guess against failed probes.** After a probe fails because an input shape,
+   path, or flag was assumed rather than verified, inspect the actual input or the owning
+   documentation before retrying. Repeated speculative variants are not progress.
 
-For non-trivial investigations, lead with the verdict. Give the evidence, root causes, fixes,
-expected and falsifying validation signals, and docs to update. For a small edit or short question,
-give the answer and the evidence it rests on.
+For non-trivial investigations, lead with the best-supported conclusion and label it as
+verified, a hypothesis, or an unresolved contradiction. Provide evidence, root causes when
+confirmed, proposed fixes, expected and falsifying validation signals, and docs to update.
+Do not present a partial explanation as the verdict.
+
+For small edits or short questions, give the answer and the evidence it rests on.
 
 ---
 
 ## 3. Code conventions
 
-- Write idiomatic C# using language features and .NET APIs supported by the
-  target project. Prefer established C# patterns over direct translations
-  of C++, Java, or Python idioms.
-- Keep comments short. Link to the owning topic when the reason needs context. Use plain
-  capitalization in comments and documentation.
-- Use Allman braces, required for nested control flow and all branches when any branch uses braces.
-  A single simple guard such as `if (x) return;` can fit on one line within 120 columns.
-- Reuse preallocated buffers and use NonAlloc overloads for repeated physics queries.
-- For null-forgiving operators, document the guard the compiler cannot see. On `UnityEngine.Object`
-  subclasses, always use `== null` / `!= null` so destroyed objects are handled correctly; never use
-  `?.`, `??`, `is null`, `is not null`, or `{ }` property patterns (which `UNT0029` misses).
-  Resolve nullable warnings by establishing the actual guard or fallback.
-- Keep one-off tools local. Commit tools contributors will run again.
 - Prefer direct calls against the build-only publicized game assembly and typed HarmonyX injection.
   Keep the publicized DLL local to the build. Check compiled references with GameCompat.
   Keep private game-member access in `Core/GameInternals.cs`.
 - Keep in-memory models and copies typed. Keep JSON at format boundaries and preserve existing
   save formats and public API behavior.
-- Keep nullable analysis and warnings as errors.
 - Catch and log failures at game boundaries so the game can keep running
   ([invariant](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#mod-code-never-throws-into-the-game)).
+- For null-forgiving operators, document the guard the compiler cannot see. On `UnityEngine.Object`
+  subclasses, always use `== null` / `!= null` so destroyed objects are handled correctly; never use
+  `?.`, `??`, `is null`, `is not null`, or `{ }` property patterns (which `UNT0029` misses).
+  Resolve nullable warnings by establishing the actual guard or fallback.
+- Reuse preallocated buffers and use NonAlloc overloads for repeated physics queries.
+- Keep nullable analysis and warnings as errors.
+- Write idiomatic C# using features supported by the target project. Prefer
+  established C# patterns over direct translations from C++, Java, or Python;
+  use pattern matching, target-typed `new`, and collection expressions where clear.
+- Extract repeated logic into helper, extension, or generic methods. Avoid
+  abstractions that couple unrelated code or obscure a simple operation.
+- Use generics, delegates (`Func<>`, `Action<>`), and lambdas where they improve
+  readability. Avoid deeply nested lambdas and capturing lambdas or delegate
+  allocations in repeated or per-frame code.
+- Keep comments short. Link to the owning topic when the reason needs context. Use plain
+  capitalization in comments and documentation.
+- Use Allman braces, required for nested control flow and all branches when any branch uses braces.
+  A single simple guard such as `if (x) return;` can fit on one line within 120 columns.
+- Keep one-off tools local. Commit tools contributors will run again.
 - Preserve UTF-8 without BOM and LF when editing tracked text, and never use `Set-Content` because
   it can change the encoding.
 - Put long Python code in a script file to avoid shell quoting and heredoc parsing problems.
@@ -113,7 +126,8 @@ Follow the [development setup](CONTRIBUTING.md#setting-up) for an authorized run
 ## 4. Documentation rules
 
 Docs describe current behavior for players and contributors. Explain why a rule exists and what
-breaks if it is violated. Use short sentences and remove stale text when editing a topic.
+breaks if it is violated. Use short sentences, keep the text concise, and remove stale text when
+editing a topic.
 
 Keep verification status, dated work notes, session markers such as “fixed on …” or “round 3,”
 playtest and capture references, and pending test plans in the task reply or local handoff. Keep

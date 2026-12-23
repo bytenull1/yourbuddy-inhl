@@ -9,6 +9,7 @@ using UnityEngine;
 namespace YourBuddy;
 
 using NavGraph = global::NPC.Core.Navigation.NavGraph;
+using NavPath = global::NPC.Core.Navigation.NavPath;
 
 // One slot, one owner; each handoff remains a normal reach/carry leg. docs/resources.md
 internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
@@ -175,18 +176,24 @@ internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
             : $"loader occupied: it is loading '{inserted.name}'";
     }
 
+    private static readonly System.Text.StringBuilder IdleLevels = new(64);
+
     // For the HUD while due and idle: what blocks a refill, else each enabled level.
     protected override string? WhyIdle
     {
         get
         {
             if (ship == null || loader == null) return null;
-            string levels = "";
+            IdleLevels.Clear();
             for (int i = 0; i < ResourceKinds.Count; i++)
             {
-                if (ResourceDuty.Settings.Rule(i).Enabled) levels += $"{(levels.Length > 0 ? ", " : "")}{ResourceKinds.Label(i)} {Percent(i):0}%";
+                if (!ResourceDuty.Settings.Rule(i).Enabled) continue;
+
+                if (IdleLevels.Length > 0) IdleLevels.Append(", ");
+                IdleLevels.Append(ResourceKinds.Label(i)).Append(' ').Append(Percent(i).ToString("0", System.Globalization.CultureInfo.CurrentCulture)).Append('%');
             }
-            if (levels.Length == 0) return "no duty enabled";
+            if (IdleLevels.Length == 0) return "no duty enabled";
+            string levels = IdleLevels.ToString();
             return RefillBlocked() is { } blocked ? $"waiting: {blocked} ({levels})"
                 : $"nothing to refill: {levels}, refills at {ResourceRule.Start}%";
         }
@@ -367,7 +374,7 @@ internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
             // A cell skipped after a pickup failure is no stock.
             if (Skips.Has(candidate.transform) ||
                 (candidate.TryGetComponent(out Grabbable item) &&
-                 Remembered(new Leg(this, Items.ItemTop(item), candidate.transform, Phase.Fetch)) == false)) continue;
+                 Remembered(candidate.transform, Phase.Fetch, Items.ItemTop(item)) == false)) continue;
             if (Items.Loadable(candidate) || (loader != null && GameInternals.ResourceAccess.Current(loader) == candidate)) count++;
         }
         return count;
@@ -502,6 +509,9 @@ internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
     /// leg to leg. False when unreachable, or with planLater set when the plan waits for the next frame.
     /// Reachability is remembered for ReachMemoSeconds, so a resumed try does not plan the same leg again.
     /// </summary>
+    private Action<Leg, NavPath?>? beginLeg;
+    private static readonly Action<Leg, NavPath?> NoOpLeg = static (_, _) => { };
+
     private bool Plan(Leg leg, bool walk, bool budgeted = true, bool useMemo = true)
     {
         if (planLater) return false;
@@ -510,10 +520,8 @@ internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
 
         int plans = 0;
         string? failure = null;
-        SetOffResult result = SetOff(leg, (step, route) =>
-        {
-            if (walk) Begin(step, route, RetryDelay, step.Describe());
-        }, ref plans, 1, ref failure, onePlanPerFrame: budgeted, skipOnFailure: leg.Stage != Phase.Fetch);
+        Action<Leg, NavPath?> onReady = walk ? (beginLeg ??= BeginPlannedLeg) : NoOpLeg;
+        SetOffResult result = SetOff(leg, onReady, ref plans, 1, ref failure, onePlanPerFrame: budgeted, skipOnFailure: leg.Stage != Phase.Fetch);
         if (result == SetOffResult.Later)
         {
             planLater = true;
@@ -525,12 +533,16 @@ internal sealed partial class ResourceErrand(IErrandBody body) : Errand(body)
         return reached;
     }
 
-    private bool? Remembered(Leg leg)
+    private void BeginPlannedLeg(Leg step, NavPath? route) => Begin(step, route, RetryDelay, step.Describe());
+
+    private bool? Remembered(Leg leg) => Remembered(leg.Own, leg.Stage, leg.TargetPoint);
+
+    private bool? Remembered(Transform? own, Phase stage, Vector3 targetPoint)
     {
-        reachMemo.RemoveAll(memo => Time.time >= memo.Until);
+        reachMemo.RemoveAll(static memo => Time.time >= memo.Until);
         foreach (ReachMemo memo in reachMemo)
         {
-            if (memo.Own == leg.Own && memo.Stage == leg.Stage && (memo.Point - leg.TargetPoint).sqrMagnitude < 0.01f &&
+            if (memo.Own == own && memo.Stage == stage && (memo.Point - targetPoint).sqrMagnitude < 0.01f &&
                 (memo.Origin - Here).sqrMagnitude < MovedSqr) return memo.Reachable;
         }
         return null;

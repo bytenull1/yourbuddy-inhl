@@ -59,6 +59,9 @@ public sealed partial class BuddyBehaviour
                 EndAnomaly("you never looked it in the face");
                 return;
             }
+            if (now < anomalyStepAt) return;
+
+            anomalyStepAt = now + SightSampleSeconds;
             if (!FacesYouClose(dist)) return;
 
             beat = 0;
@@ -89,8 +92,10 @@ public sealed partial class BuddyBehaviour
         if (dist < FlickerMinDist || dist > FlickerMaxDist) return false;
 
         Transform? cam = PlayerView.Camera();
+        if (cam == null) return false;
+
         Vector3 head = agent.GroundPos(1.6f);
-        if (cam == null || PlayerView.AngleTo(head) > FlickerLookAngle || !PlayerView.Sees(head, transform)) return false;
+        if (Vector3.Angle(cam.forward, head - cam.position) > FlickerLookAngle || !PlayerView.Sees(head, transform)) return false;
 
         Vector3 toYou = cam.position - transform.position;
         toYou.y = 0f;

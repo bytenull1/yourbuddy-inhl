@@ -142,10 +142,13 @@ into the next closet, again and again.
 **Rule.** A command given now takes the buddy off an errand it chose itself. A previous order (a
 goto) is not an errand and still stands.
 
-**Why.** "Busy tidying" in answer to "hide" was wrong: the errand was the buddy's idea. Only hiding
-pre-empts today (`BusyForCommand(whileAlert: true, preemptErrand: true)`).
+**Why.** "Busy tidying" or "busy bringing the suit home" in answer to a player command was wrong:
+the errand was the buddy's idea. Direct commands (`StartHideNow`, airlock orders, errand commands,
+and terminal orders) all pass `preemptErrand: true` and stop any active errand leg once the order
+starts.
 
-**Enforced in.** `BusyForCommand`, `StartHideNow`, `BeginHide`.
+**Enforced in.** `BusyForCommand`, `IErrandBody.StopErrand`, `StartHideNow`, `BeginHide`,
+`BuddySuit`, `Errand.StartNow`, `LifeSupport.StartNow`.
 
 ---
 

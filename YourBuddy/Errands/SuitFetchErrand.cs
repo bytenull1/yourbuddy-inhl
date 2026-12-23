@@ -27,6 +27,8 @@ internal sealed class SuitFetchErrand(IErrandBody body, BuddySuit suit) : Errand
 
     public override bool Resuming => fetchTry.Resuming;
 
+    internal string? ActiveLegDescription(ErrandLeg? leg) => leg is FetchLeg or HomeLeg ? leg.Describe() : null;
+
     public override bool Enabled => YourBuddyPlugin.ConfigEvaSuit.Value && YourBuddyPlugin.ConfigSuitFetch.Value;
     public override float Interval => FetchInterval;
     public override float RetryDelay => FetchRetryDelay;
@@ -157,7 +159,7 @@ internal sealed class SuitFetchErrand(IErrandBody body, BuddySuit suit) : Errand
         {
             if (holder != null && holder.Item != null && holder.Item is Suit shown && IsAboard(holder.transform)) AddHome(shown);
         }
-        foreach (BuddyBehaviour buddy in BuddyManager.Snapshot())
+        foreach (BuddyBehaviour buddy in BuddyManager.All)
         {
             if (buddy != null && !buddy.IsDead && buddy.Agent.IsAboardPlayerShip()) AddHome(buddy.WornSuit);
         }
@@ -213,9 +215,7 @@ internal sealed class SuitFetchErrand(IErrandBody body, BuddySuit suit) : Errand
 
             searchStation = station;
 
-            Vector3 here = Here;
-            Stranded.Sort((a, b) => (a.transform.position - here).sqrMagnitude
-                .CompareTo((b.transform.position - here).sqrMagnitude));
+            Items.SortByDistance(Stranded, Here, static s => s.transform.position, flat: false);
             fetchTry.Start(Stranded);
         }
 

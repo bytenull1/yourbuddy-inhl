@@ -24,6 +24,8 @@ internal static class BuddySkin
     /// </summary>
     private static readonly ConditionalWeakTable<Material, Original> Originals = new();
     private static readonly Dictionary<string, Texture2D> Loaded = [];
+    private static readonly List<SkinnedMeshRenderer> RendererBuffer = [];
+    private static readonly List<Material> MaterialBuffer = [];
 
     internal static string Folder => Path.Combine(Path.GetDirectoryName(typeof(YourBuddyPlugin).Assembly.Location) ?? ".", "skins");
 
@@ -71,18 +73,49 @@ internal static class BuddySkin
     internal static int RestoreAll(Component body) => Change(body, Restore);
 
     /// <summary>
+    /// Reads an embedded resource from the plugin assembly, or null when missing.
+    /// </summary>
+    internal static byte[]? ReadEmbeddedBytes(string resourceName)
+    {
+        using Stream? stream = typeof(YourBuddyPlugin).Assembly.GetManifestResourceStream(resourceName);
+        if (stream == null) return null;
+
+        using MemoryStream memory = new();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    /// <summary>
+    /// Decodes a PNG into a new Texture2D, destroying and returning null if decoding fails.
+    /// </summary>
+    internal static Texture2D? LoadPng(byte[] data, FilterMode filter = FilterMode.Point, TextureWrapMode wrap = TextureWrapMode.Clamp)
+    {
+        Texture2D texture = new(2, 2, TextureFormat.RGBA32, false) { filterMode = filter, wrapMode = wrap };
+        if (!ImageConversion.LoadImage(texture, data))
+        {
+            UnityEngine.Object.Destroy(texture);
+            return null;
+        }
+        texture.filterMode = filter;
+        return texture;
+    }
+
+    /// <summary>
     /// Runs `change` on every skinned material of the body and returns how many it changed.
     /// </summary>
     private static int Change(Component body, Func<Material, bool> change)
     {
         int changed = 0;
-        foreach (SkinnedMeshRenderer renderer in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        RendererBuffer.Clear();
+        body.GetComponentsInChildren(true, RendererBuffer);
+        for (int i = 0; i < RendererBuffer.Count; i++)
         {
-            foreach (Material material in renderer.materials)
+            foreach (Material material in RendererBuffer[i].materials)
             {
                 if (change(material)) changed++;
             }
         }
+        RendererBuffer.Clear();
         return changed;
     }
 
@@ -96,13 +129,9 @@ internal static class BuddySkin
         string path = Path.Combine(Folder, name + ".png");
         if (!File.Exists(path)) return "No skin '" + name + "' - put " + name + ".png in " + Folder;
 
-        Texture2D texture = new(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-        if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(path)))
-        {
-            UnityEngine.Object.Destroy(texture);
-            return "Could not read " + path + " as a PNG";
-        }
-        texture.filterMode = FilterMode.Point;
+        Texture2D? texture = LoadPng(File.ReadAllBytes(path));
+        if (texture == null) return "Could not read " + path + " as a PNG";
+
         Loaded[name] = texture;
         skin = texture;
         return null;
@@ -114,20 +143,35 @@ internal static class BuddySkin
     /// </summary>
     internal static bool IsApplied(Component body, Texture2D skin)
     {
-        foreach (SkinnedMeshRenderer renderer in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        RendererBuffer.Clear();
+        body.GetComponentsInChildren(true, RendererBuffer);
+        try
         {
-            foreach (Material material in renderer.materials)
+            for (int i = 0; i < RendererBuffer.Count; i++)
             {
-                bool hasBase = material.HasProperty(BaseMap);
-                bool hasMain = material.HasProperty(MainTex);
-                if (!hasBase && !hasMain) continue; // never took a skin at all
+                MaterialBuffer.Clear();
+                RendererBuffer[i].GetSharedMaterials(MaterialBuffer);
+                for (int j = 0; j < MaterialBuffer.Count; j++)
+                {
+                    Material material = MaterialBuffer[j];
+                    if (material == null) continue;
 
-                if (hasBase && material.GetTexture(BaseMap) == skin) continue;
-                if (hasMain && material.GetTexture(MainTex) == skin) continue;
-                return false;
+                    bool hasBase = material.HasProperty(BaseMap);
+                    bool hasMain = material.HasProperty(MainTex);
+                    if (!hasBase && !hasMain) continue; // never took a skin at all
+
+                    if (hasBase && material.GetTexture(BaseMap) == skin) continue;
+                    if (hasMain && material.GetTexture(MainTex) == skin) continue;
+                    return false;
+                }
             }
+            return true;
         }
-        return true;
+        finally
+        {
+            MaterialBuffer.Clear();
+            RendererBuffer.Clear();
+        }
     }
 
     private static bool Set(Material material, Texture2D skin)

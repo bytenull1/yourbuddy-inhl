@@ -76,15 +76,17 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
 
     private static readonly List<SellCandidate> SellCandidates = [];
     private static readonly List<SellStationParts> SellStations = [];
-    private static SellStation[] _allStations = [];
-    private static float _allStationsAt = -1f;
+    private static readonly Dictionary<Grabbable, SellStationParts> DetectedAt = [];
+    private static readonly List<Bounds> TakenBounds = [];
+    private static readonly List<BoxCollider> BoxColliderBuffer = [];
 
     internal static void ResetScene()
     {
-        _allStations = [];
-        _allStationsAt = -1f;
         SellCandidates.Clear();
         SellStations.Clear();
+        DetectedAt.Clear();
+        TakenBounds.Clear();
+        BoxColliderBuffer.Clear();
     }
 
     public override bool Enabled => YourBuddyPlugin.ConfigSellTrash.Value;
@@ -112,21 +114,7 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
         public readonly InstantItemDetector Detector = detector;
         private readonly DetectionBox Zone = zone;
 
-        public Bounds ZoneBounds
-        {
-            get
-            {
-                Transform t = Detector.transform;
-                Vector3 size = Zone.size;
-                Vector3 right = t.right * size.x;
-                Vector3 up = t.up * size.y;
-                Vector3 forward = t.forward * size.z;
-                return new Bounds(LoadPoint, new Vector3(
-                    Mathf.Abs(right.x) + Mathf.Abs(up.x) + Mathf.Abs(forward.x),
-                    Mathf.Abs(right.y) + Mathf.Abs(up.y) + Mathf.Abs(forward.y),
-                    Mathf.Abs(right.z) + Mathf.Abs(up.z) + Mathf.Abs(forward.z)));
-            }
-        }
+        public Bounds ZoneBounds => DetectionBoxBounds(Detector.transform, Zone);
         /// <summary>
         /// A player inside when the gate closes dies (SellStation.Sell). Null on a SellTerminal.
         /// </summary>
@@ -507,9 +495,12 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
 
     public override int Count(out float nearest)
     {
-        CollectSellCandidates(out _);
+        CollectSellCandidates(out _, forCount: true);
         nearest = Nearest(SellCandidates, static candidate => candidate.Box.transform.position);
-        return SellCandidates.Count;
+        int count = SellCandidates.Count;
+        SellCandidates.Clear();
+        SellStations.Clear();
+        return count;
     }
 
     /// <summary>
@@ -565,17 +556,18 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
     /// Sellable items near the buddy, either eligible for pickup or already loaded into a sell station.
     /// Never one in a container, in hands, or loaded into another machine.
     /// </summary>
-    private void CollectSellCandidates(out int skipped)
+    private void CollectSellCandidates(out int skipped, bool forCount = false)
     {
         SellCandidates.Clear();
         SellStations.Clear();
         PutAwayItems.Clear();
+        DetectedAt.Clear();
         Skips.Prune();
         skipped = 0;
         Vector3 here = Here;
         float floorY = Body.FloorUnderBuddy().y;
+        float coarseSq = (SellSearchRadius + 1f) * (SellSearchRadius + 1f);
 
-        Dictionary<Grabbable, SellStationParts> detectedAt = [];
         // A station whose room is off counts, since its room is loaded when a run uses it. docs/items.md §4
         foreach (SellStation station in AllStations())
         {
@@ -585,7 +577,7 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
             SellStations.Add(parts);
             if (!parts.Usable) continue;
 
-            foreach (Grabbable item in parts.Detector.GetItemsInZone()) detectedAt[item] = parts;
+            foreach (Grabbable item in parts.Detector.GetItemsInZone()) DetectedAt[item] = parts;
         }
         CollectContainerContents(here, SellSearchRadius + ContainerMargin);
         foreach (ItemDetector detector in SceneScan.ThisFrame<ItemDetector>())
@@ -596,17 +588,19 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
         foreach (Grabbable item in SceneScan.ThisFrame<Grabbable>())
         {
             if (item == null || !item.CanSell || !item.Enabled ||
-                PutAwayItems.Contains(item) || TakeBlocker(item) != null) continue;
+                PutAwayItems.Contains(item) ||
+                FlatDistanceSq(item.transform.position, here) > coarseSq ||
+                TakeBlocker(item) != null) continue;
 
             Vector3 point = ItemTop(item);
-            if (!InReachBand(point, here, floorY, SellSearchRadius) || !Body.OnMyVessel(item.transform)) continue;
+            if (!InBounds(point, here, floorY, SellSearchRadius, item.transform)) continue;
 
             if (Skips.Has(item.transform))
             {
                 skipped++;
                 continue;
             }
-            if (!detectedAt.TryGetValue(item, out SellStationParts? loadedIn))
+            if (!DetectedAt.TryGetValue(item, out SellStationParts? loadedIn))
             {
                 foreach (SellStationParts parts in SellStations)
                 {
@@ -617,12 +611,12 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
                 SellCandidates.Add(new SellCandidate(item, loadedIn));
         }
         PutAwayItems.Clear();
+        DetectedAt.Clear();
 
-        SellCandidates.Sort((a, b) => FlatDistanceSq(a.Box.transform.position, here).CompareTo(FlatDistanceSq(b.Box.transform.position, here)));
-        ShuffleNearest(SellCandidates);
+        if (!forCount) SortByDistance(SellCandidates, here, static c => c.Box.transform.position, shuffleNearest: true);
     }
 
-    private static SellStation[] AllStations() => SceneSweeps.Cached(ref _allStations, ref _allStationsAt, SellStationRescan);
+    private static SellStation[] AllStations() => SceneSweeps.Cached<SellStation>(SellStationRescan);
 
     private SellStationParts? NearestSellStation(Vector3 from, out string? failure)
     {
@@ -798,23 +792,18 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
         string? station = StationBlocker(task.Parts);
         if (station != null) return station;
 
-        switch (task.Leg)
+        return task.Leg switch
         {
-            case SellLeg.Box:
-                return FetchBlocker(task.Box, task.Phase is SellPhase.Walk or SellPhase.Handle) ??
-                       MovedBlocker(ItemTop(task.Box), task.TargetPoint);
-            case SellLeg.Load:
-                // Settling, it has been let go on purpose.
-                if (task.Phase == SellPhase.Settle) return null;
-
-                return NotInHands(task.Box);
-            default:
-                // Any box still in the cage is worth the walk, since PressButton re-seats one the
-                // station has not listed. All of them gone is not.
-                return task.Phase != SellPhase.Walk && task.Run.InCage() == 0
-                    ? "there is nothing left in the sell station"
-                    : null;
-        }
+            SellLeg.Box => FetchBlocker(task.Box, task.Phase is SellPhase.Walk or SellPhase.Handle) ??
+                           MovedBlocker(ItemTop(task.Box), task.TargetPoint),
+            // Settling, it has been let go on purpose.
+            SellLeg.Load => task.Phase == SellPhase.Settle ? null : NotInHands(task.Box),
+            // Any box still in the cage is worth the walk, since PressButton re-seats one the
+            // station has not listed. All of them gone is not.
+            _ => task.Phase != SellPhase.Walk && task.Run.InCage() == 0
+                ? "there is nothing left in the sell station"
+                : null,
+        };
     }
 
     /// <summary>
@@ -824,19 +813,16 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
     /// </summary>
     private bool LoadPlacement(SellTask task, out Vector3 point, out Quaternion rotation)
     {
-        List<Bounds> taken = [];
-        foreach (Grabbable other in task.Run.Loaded) AddTaken(taken, other, task.Box);
-        foreach (Grabbable other in task.Parts.Detector.GetItemsInZone()) AddTaken(taken, other, task.Box);
+        TakenBounds.Clear();
+        foreach (Grabbable other in task.Run.Loaded) AddTaken(TakenBounds, other, task.Box);
+        foreach (Grabbable other in task.Parts.Detector.GetItemsInZone()) AddTaken(TakenBounds, other, task.Box);
 
-        if (!ItemPolicy.TryFindSellSlot(
-                task.Parts.ZoneBounds, BoxSize(task.Box), taken, Here,
-                SellSlotMargin, SellSlotGap, SellDropHeight, out point, out float yaw))
-        {
-            rotation = Quaternion.identity;
-            return false;
-        }
-        rotation = Quaternion.Euler(0f, yaw, 0f);
-        return true;
+        bool found = ItemPolicy.TryFindSellSlot(
+            task.Parts.ZoneBounds, BoxSize(task.Box), TakenBounds, Here,
+            SellSlotMargin, SellSlotGap, SellDropHeight, out point, out float yaw);
+        TakenBounds.Clear();
+        rotation = found ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.identity;
+        return found;
     }
 
     private static void AddTaken(List<Bounds> taken, Grabbable other, Grabbable self)
@@ -852,12 +838,18 @@ internal sealed class SellErrand(IErrandBody body) : Errand(body)
     /// </summary>
     private Vector3 BoxSize(Grabbable box)
     {
-        foreach (BoxCollider collider in box.GetComponentsInChildren<BoxCollider>())
+        BoxColliderBuffer.Clear();
+        box.GetComponentsInChildren(false, BoxColliderBuffer);
+        for (int i = 0; i < BoxColliderBuffer.Count; i++)
         {
+            BoxCollider collider = BoxColliderBuffer[i];
             if (collider.isTrigger) continue;
+
             Vector3 scale = collider.transform.lossyScale;
+            BoxColliderBuffer.Clear();
             return new Vector3(collider.size.x * Mathf.Abs(scale.x), collider.size.y * Mathf.Abs(scale.y), collider.size.z * Mathf.Abs(scale.z));
         }
+        BoxColliderBuffer.Clear();
         if (Body.Hands.Item == box && Body.Hands.Extents.sqrMagnitude > 0.0001f) return Body.Hands.Extents * 2f;
         return ColliderBounds(box.gameObject, out Bounds bounds) ? bounds.size : new Vector3(0.375f, 0.1875f, 0.25f);
     }

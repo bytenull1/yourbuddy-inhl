@@ -56,8 +56,8 @@ dotnet build YourBuddy/YourBuddy.slnx -c Release "-p:GameRoot=C:\Games\Isolated 
 ```
 
 Set the `GameRoot` environment variable before launching Visual Studio to use it for IDE builds.
-Automatic deployment requires an Isolated Inhale installation with BepInEx. Pass
-`-p:DeployToBepInEx=true` to require deployment or `-p:DeployToBepInEx=false` for a build only.
+A successful build always deploys when `GameRoot` points at an Isolated Inhale installation
+with BepInEx. Without an installation, deployment is skipped.
 
 Optional, for reading the game's own code and scene: [docs/game-sources.md](docs/game-sources.md).
 The decompile and exports are the game developer's work and must never be committed.
@@ -124,10 +124,6 @@ If B does not need A's code, start it from `main` instead. Avoid chains longer t
 Follow the [shared versioning rules](https://github.com/bytenull1/npc-core-inhl/blob/main/CONTRIBUTING.md#versioning-and-releases).
 When YourBuddy starts using a new NPC.Core API, rebuild against the NPC.Core release that introduced
 it and verify the minimum version embedded in its `BepInDependency` attribute.
-
-### Changing the shipped nav graph
-
-The graph ships with NPC.Core; see [its CONTRIBUTING](https://github.com/bytenull1/npc-core-inhl/blob/main/CONTRIBUTING.md#changing-the-shipped-nav-graph).
 
 ### Saves
 

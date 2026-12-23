@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using FMODUnity;
 using NPC.Core;
 using NPC.Core.Navigation;
@@ -283,20 +282,17 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
 
         try
         {
-            using Stream? stream = typeof(YourBuddyPlugin).Assembly.GetManifestResourceStream(SkinResource);
-            if (stream == null)
+            byte[]? data = BuddySkin.ReadEmbeddedBytes(SkinResource);
+            if (data == null)
             {
                 skinFailed = true;
                 YourBuddyPlugin.Log.LogWarning("[suit] Embedded EVA skin " + SkinResource +
                                                " is missing from the dll - the buddy suits up without a visual change");
                 return null;
             }
-            using MemoryStream memory = new();
-            stream.CopyTo(memory);
-            Texture2D texture = new(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            if (!ImageConversion.LoadImage(texture, memory.ToArray()))
+            Texture2D? texture = BuddySkin.LoadPng(data);
+            if (texture == null)
             {
-                UnityEngine.Object.Destroy(texture);
                 skinFailed = true;
                 YourBuddyPlugin.Log.LogWarning("[suit] Embedded EVA skin could not be read as a PNG - suiting up without a visual change");
                 return null;
@@ -341,6 +337,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         Airlock? airlock = PickAirlock();
         if (airlock == null) return body.Name + " cannot go outside: no airlock here opens to the outside";
 
+        body.StopErrand("you asked me to go outside");
         EndRun();
         run = new EvaRun(this, body);
         return run.Begin(airlock);
@@ -360,6 +357,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         Airlock? airlock = PickAirlock();
         if (airlock == null) return body.Name + " cannot find an airlock to come in through";
 
+        body.StopErrand("you asked me to come inside");
         EndRun();
         run = new EvaRun(this, body);
         return run.BeginInside(airlock);
@@ -397,13 +395,11 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         // Nothing to walk on out there, so the nearest chamber. docs/eva.md#7-floating
         if (body.Floating)
         {
-            AirlockBuffer.Sort((a, b) => (NpcDoors.ChamberCenter(a) - here).sqrMagnitude
-                .CompareTo((NpcDoors.ChamberCenter(b) - here).sqrMagnitude));
+            Items.SortByDistance(AirlockBuffer, here, static a => NpcDoors.ChamberCenter(a), flat: false);
             return AirlockBuffer.Count > 0 ? AirlockBuffer[0] : null;
         }
 
-        AirlockBuffer.Sort((a, b) => Items.FlatDistanceSq(a.transform.position, here)
-            .CompareTo(Items.FlatDistanceSq(b.transform.position, here)));
+        Items.SortByDistance(AirlockBuffer, here, static a => a.transform.position);
 
         foreach (Airlock airlock in AirlockBuffer)
         {
@@ -456,9 +452,11 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
 
             EndRun();
             run = new EvaRun(this, body);
-            return run.BeginSurvival(playerOrdered: true)
-                ? body.Name + " is putting a suit on"
-                : body.Name + " cannot suit up: no free spare";
+            if (body.TryPreemptLeg(() => run.BeginSurvival(playerOrdered: true), "you asked me to suit up"))
+            {
+                return body.Name + " is putting a suit on";
+            }
+            return body.Name + " cannot suit up: no free spare";
         }
 
         if (!Suited) return body.Name + " is not wearing a suit";
@@ -477,6 +475,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
 
         if (WhyKeepSuitOn() is { } keep) return body.Name + " keeps the suit on - " + keep;
 
+        body.StopErrand("you asked me to take the suit off");
         TakeOff("you asked");
         return body.Name + " took the suit off";
     }
@@ -632,7 +631,7 @@ internal sealed class BuddySuit(IErrandBody body, LifeSupport lifeSupport)
         reason = Enum.TryParse(wornFor, out SuitReason saved) ? saved : SuitReason.Survival;
         if (Suited || suitId == 0) return;
 
-        foreach (Suit suit in UnityEngine.Object.FindObjectsByType<Suit>(FindObjectsInactive.Include))
+        foreach (Suit suit in SceneSweeps.WithInactive<Suit>())
         {
             if (suit == null || suit.ID != suitId) continue;
 
