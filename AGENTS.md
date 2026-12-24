@@ -53,9 +53,10 @@ Other docs and code link to it.
    per the [logging rules](docs/logging.md#4-rules-for-adding-logs).
 8. **Trace conclusions to evidence.** Cite the code path, measurement, cause-and-effect chain, and
    a test that could disprove the conclusion. If the trace is incomplete, call it a hypothesis.
-9. **Do not guess against failed probes.** After a probe fails because an input shape,
-   path, or flag was assumed rather than verified, inspect the actual input or the owning
-   documentation before retrying. Repeated speculative variants are not progress.
+9. **Stop guessing after repeated probe failures.** When a probe fails on an input shape,
+   path, or tool contract, inspect the actual input or documentation before modifying it;
+   failure is not license to guess again. If two attempts at the same probe still fail,
+   stop changing it and change approach.
 
 For non-trivial investigations, lead with the best-supported conclusion and label it as
 verified, a hypothesis, or an unresolved contradiction. Provide evidence, root causes when
@@ -89,8 +90,8 @@ For small edits or short questions, give the answer and the evidence it rests on
 - Use generics, delegates (`Func<>`, `Action<>`), and lambdas where they improve
   readability. Avoid deeply nested lambdas and capturing lambdas or delegate
   allocations in repeated or per-frame code.
-- Keep comments short. Link to the owning topic when the reason needs context. Use plain
-  capitalization in comments and documentation.
+- Keep comments to at most three lines. Link to the owning topic when the reason needs context.
+  Use plain capitalization in comments and documentation.
 - Use Allman braces, required for nested control flow and all branches when any branch uses braces.
   A single simple guard such as `if (x) return;` can fit on one line within 120 columns.
 - Keep one-off tools local. Commit tools contributors will run again.

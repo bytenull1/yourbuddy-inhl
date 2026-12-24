@@ -26,7 +26,9 @@ python tools/unityscene.py tree --root StaticObjects --depth 1 --scripts
 python tools/unityscene.py refs World/Objects/DestroyedSpaceShip
 ```
 
-Inactive objects print as `name[off]`. The tool accepts paths as printed.
+Inactive objects print as `name[off]`. The tool accepts paths as printed, not numeric
+child indices such as `[0]`. Names are matched at each level, so duplicate sibling names
+resolve to the first match; `find` may print identical paths for them.
 
 It shows, for example, that every station interior lives under the root
 `StaticObjects/<Station>Parts`, not under the station object

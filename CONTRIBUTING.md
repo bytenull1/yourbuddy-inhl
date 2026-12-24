@@ -83,6 +83,9 @@ The decompile and exports are the game developer's work and must never be commit
 - **Run the checks** that cover your change. See the [verification rules](AGENTS.md#3-code-conventions)
   for when to run the full suite or Stryker. CI runs `python tools/doccheck.py` and the
   [check harnesses](#check-harnesses).
+- **Check formatting before commit.** Enable the tracked hook once with
+  `git config core.hooksPath .githooks`; it checks staged C# files with `dotnet format whitespace`.
+  Run `git hook run pre-commit` to run it on demand.
 - **In-game verification.** Say in the pull request what you tried. For navigation, test stairs and
   doorways on both the ship and a station. Agents need an explicit user request to run in-game checks.
 - **Follow the code style** in [AGENTS.md §3](AGENTS.md#3-code-conventions): short comments that

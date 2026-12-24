@@ -18,8 +18,10 @@ Usage
 
 Pass --data before the subcommand when the data folder is not found by walking up.
 
-PATH is a slash path from a root, e.g. StaticObjects/StationParts. Inactive objects are
-shown with [off]. As a library: load_scene(), load_monoscripts(), Scene.
+PATH is a slash path from a root, e.g. StaticObjects/StationParts. Use names as printed;
+numeric child indices such as [0] are not accepted. Inactive objects are shown with [off].
+Names are matched at each level, so duplicate sibling names resolve to the first match.
+As a library: load_scene(), load_monoscripts(), Scene.
 """
 import argparse
 import glob
