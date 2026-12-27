@@ -15,6 +15,7 @@ often the answer.
 | Log line | Means | Read |
 |---|---|---|
 | `[ai] No route that avoids a door I cannot open - waiting here` | every route needs a door it can't open; standing still is intended | [stand-still-when-door-blocked](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#stand-still-when-door-blocked) |
+| `[ai] No reachable wander target in this component - waiting here` / `Every wander target in this component is turned down` | the NPC's own reachable component has no node this brain will accept (the docking corridor is excluded) | [wander-was-offered-only-the-dock-pool](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#a-wander-picks-from-the-npcs-own-component) |
 | `[fear] Alert: not walking toward the Breathless …m away - holding (…)` | fear is holding it back, not navigation | [fear.md §4](fear.md#4-alert---holding-back) |
 | `[nav] FindPath failed: no node reachable from the buddy` | no node in range and in sight - missing nodes, or the buddy is off the graph | [navigation.md §7](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/navigation.md#7-reading-a-findpath-capture) |
 | `[nav] FindPath: no clear entry seed, falling back to nearest active node` repeated | it keeps entering the route somewhere it can't walk to | [entry-seeds-on-own-deck](https://github.com/bytenull1/npc-core-inhl/blob/main/docs/invariants.md#entry-seeds-on-own-deck) |
