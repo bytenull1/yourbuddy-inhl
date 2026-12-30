@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../GameReferencePaths.props" />
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>YourBuddy.NativePrototype</AssemblyName>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NpcCorePrototypeProject Condition="'$(NpcCorePrototypeProject)' == ''">../../npc-core-inhl/NativePrototype/NPC.Core.NativePrototype.csproj</NpcCorePrototypeProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(NpcCorePrototypeProject)" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(GameManagedDir)/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
+  </ItemGroup>
+</Project>
