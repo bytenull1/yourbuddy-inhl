@@ -14,13 +14,10 @@ public sealed class NativeBuddyMod : GameMod
     private GameManager? _game;
     private Player? _player;
     private BuddyBody? _buddy;
-    private bool _savingCurrentGame;
 
     public override void OnLoad()
     {
         Context.RegisterCommand("buddy_spawn", "buddy_spawn", "Spawn a Buddy who follows you.", Spawn);
-        SaveParser.OnFileSaveInitiated.AddListener(ResetPendingSave);
-        SaveParser.OnFileSaved.AddListener(SaveBuddy);
     }
 
     public override void OnGameLoaded(GameManager game)
@@ -30,14 +27,13 @@ public sealed class NativeBuddyMod : GameMod
         _player = Object.FindAnyObjectByType<Player>();
         try
         {
-            string? path = SidecarPath();
-            if (path == null || !File.Exists(path)) return;
-            BuddyState? state = JsonConvert.DeserializeObject<BuddyState>(File.ReadAllText(path));
-            if (state == null) return;
+            BuddyState? state = Context.HasSaveData ? Context.GetSaveData<BuddyState>() : ReadLegacySidecar();
+            if (state is not { Present: true }) return;
 
             Transform anchor = game.WorldAnchor;
             Vector3 position = anchor.TransformPoint(new Vector3(state.X, state.Y, state.Z));
-            Quaternion rotation = anchor.rotation * new Quaternion(0f, state.RotationY, 0f, state.RotationW);
+            Quaternion rotation = anchor.rotation *
+                new Quaternion(state.RotationX, state.RotationY, state.RotationZ, state.RotationW);
             _buddy = BuddyBody.Create(game, position, rotation, Log);
             Log($"Restored Buddy at {position}.");
         }
@@ -61,22 +57,41 @@ public sealed class NativeBuddyMod : GameMod
         }
     }
 
-    public override void OnSave() => _savingCurrentGame = true;
+    public override void OnSave()
+    {
+        if (_game == null) return;
+        if (_buddy == null || _buddy.Root == null)
+        {
+            // An explicit absence takes precedence over any old sidecar for this save name.
+            Context.SetSaveData(new BuddyState());
+            return;
+        }
+
+        Transform body = _buddy.Root.transform;
+        Vector3 point = body.localPosition;
+        Quaternion rotation = body.localRotation;
+        Context.SetSaveData(new BuddyState
+        {
+            Present = true,
+            X = point.x,
+            Y = point.y,
+            Z = point.z,
+            RotationX = rotation.x,
+            RotationY = rotation.y,
+            RotationZ = rotation.z,
+            RotationW = rotation.w
+        });
+        Log($"Saved Buddy at {body.position}.");
+    }
 
     public override void OnGameUnloaded()
     {
         ClearBuddy();
         _player = null;
         _game = null;
-        ResetPendingSave();
     }
 
-    public override void OnUnload()
-    {
-        SaveParser.OnFileSaveInitiated.RemoveListener(ResetPendingSave);
-        SaveParser.OnFileSaved.RemoveListener(SaveBuddy);
-        OnGameUnloaded();
-    }
+    public override void OnUnload() => OnGameUnloaded();
 
     private string Spawn(string[] args)
     {
@@ -104,44 +119,16 @@ public sealed class NativeBuddyMod : GameMod
         }
     }
 
-    private void ResetPendingSave() => _savingCurrentGame = false;
-
-    private void SaveBuddy()
-    {
-        if (!_savingCurrentGame) return;
-        ResetPendingSave();
-        if (_game == null || _buddy == null || _buddy.Root == null) return;
-        try
-        {
-            string? path = SidecarPath();
-            if (path == null) return;
-            Transform body = _buddy.Root.transform;
-            Vector3 point = body.localPosition;
-            Quaternion rotation = body.localRotation;
-            BuddyState state = new()
-            {
-                X = point.x,
-                Y = point.y,
-                Z = point.z,
-                RotationY = rotation.y,
-                RotationW = rotation.w
-            };
-            File.WriteAllText(path, JsonConvert.SerializeObject(state));
-            Log($"Saved Buddy at {body.position}.");
-        }
-        catch (Exception ex)
-        {
-            Context.LogError(ex);
-        }
-    }
-
-    private static string? SidecarPath()
+    private static BuddyState? ReadLegacySidecar()
     {
         SceneLoader scene = SceneLoader.Instance;
         string? name = scene == null ? null : scene.SaveData?.fileName;
-        return string.IsNullOrEmpty(name) || name != Path.GetFileName(name)
-            ? null
-            : Path.Combine(SaveParser.SaveFilesPath, name + SidecarSuffix);
+        if (string.IsNullOrEmpty(name) || name != Path.GetFileName(name)) return null;
+        string path = Path.Combine(SaveParser.SaveFilesPath, name + SidecarSuffix);
+        if (!File.Exists(path)) return null;
+        BuddyState? state = JsonConvert.DeserializeObject<BuddyState>(File.ReadAllText(path));
+        if (state != null) state.Present = true;
+        return state;
     }
 
     private void ClearBuddy()
@@ -159,10 +146,13 @@ public sealed class NativeBuddyMod : GameMod
 
     private sealed class BuddyState
     {
+        public bool Present { get; set; }
         public float X { get; set; }
         public float Y { get; set; }
         public float Z { get; set; }
+        public float RotationX { get; set; }
         public float RotationY { get; set; }
+        public float RotationZ { get; set; }
         public float RotationW { get; set; } = 1f;
     }
 }

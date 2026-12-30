@@ -13,9 +13,10 @@ in `Mods/YourBuddyNativePrototype/` beside the game. Enable both mods in the gam
 
 In a loaded game, stand on a level floor with room behind you and use `buddy_spawn` in the
 game console. Buddy follows you on the same deck. At an ordinary powered, unlocked gate, approach
-the threshold and wait for Buddy to open it, then cross. Buddy's position and facing are stored
-in a `.buddy-native` sidecar when the game saves and restored on reload.
+the threshold and wait for Buddy to open it, then cross. The game save stores Buddy's position and
+facing in the loader's mod data. Keep the `.buddy-native` sidecar with an older prototype save
+until you load and resave it with this version. Once a save has embedded Buddy data, that data
+takes precedence over the old file.
 
 This build supports one Buddy and direct paths on level floors. It has no navigation graph,
-airlock controls, dialogue, or autonomous errands. Use a stationary area. The native sidecar
-belongs to this prototype, and copying a save requires copying the matching sidecar.
+airlock controls, dialogue, or autonomous errands. Use a stationary area.
