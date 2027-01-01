@@ -213,6 +213,8 @@ Three ways in, all through `YourBuddyPlugin.SpawnBuddy`, which adds one buddy to
 5. add `BuddyBehaviour`, attach NPC.Core's `NpcAgent` with the body parts and `BuddyAgentSettings`,
    register the agent with `NpcRegistry`, and register its `BuddyConversation` with `NpcInteraction`.
 
+The cloned player's FingerMode sprite stays hidden while Buddy's suit renderers are enabled.
+
 Each buddy has a number (the lowest free; `@2` in commands) and a name from it (`Buddy`, `Buddy 2`),
 both saved, and both the agent's `NpcIdentity`. Commands without a target go to `BuddyManager.Focus`:
 the buddy last talked to or named, else the nearest living one. `Despawn` leaves the registry at once,

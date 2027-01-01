@@ -59,6 +59,9 @@ internal static class GameInternals
 
         internal static Animator? ModelAnimator(PlayerController? controller) =>
             controller != null ? controller.animator : null;
+
+        internal static SpriteRenderer? FingerModeRenderer(PlayerController controller) =>
+            controller.fingerModeRenderer;
     }
 
     /// <summary>

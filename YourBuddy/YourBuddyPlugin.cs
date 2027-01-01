@@ -323,12 +323,14 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
         GameObject? ragdollObject = null;
         Rigidbody? ragdollRigidbody = null;
         GameObject? animatedModel = null;
+        SpriteRenderer? fingerModeRenderer = null;
         if (npcGo.TryGetComponent(out PlayerController cloneController))
         {
             ragdollObject = GameInternals.PlayerControllerAccess.RagdollObject(cloneController);
             ragdollRigidbody = GameInternals.PlayerControllerAccess.RagdollRigidbody(cloneController);
             Animator? modelAnimator = GameInternals.PlayerControllerAccess.ModelAnimator(cloneController);
             if (modelAnimator != null) animatedModel = modelAnimator.gameObject;
+            fingerModeRenderer = GameInternals.PlayerControllerAccess.FingerModeRenderer(cloneController);
         }
 
         // Strip game logic, keeping animation scripts.
@@ -401,6 +403,12 @@ public sealed class YourBuddyPlugin : BaseUnityPlugin
         Renderer[] renderers = npcGo.GetComponentsInChildren<Renderer>(true);
         foreach (Renderer renderer in renderers)
         {
+            if (renderer == fingerModeRenderer)
+            {
+                renderer.gameObject.SetActive(false);
+                continue;
+            }
+
             renderer.gameObject.layer = 0;
             renderer.gameObject.SetActive(true);
             renderer.enabled = true;
